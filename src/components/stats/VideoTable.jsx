@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { platformByKey, exact, percent, shortDate } from "./platforms";
+import { PLATFORMS, platformByKey, compact, exact, percent, shortDate, headline, parseDate } from "./platforms";
+import { videoPath } from "../../routes";
 
 const COLUMNS = [
   { key: "views", label: "Views" },
@@ -9,20 +11,40 @@ const COLUMNS = [
   { key: "date", label: "Posted" },
 ];
 
-// Facebook returns the whole description as the title; keep the first sentence.
-const headline = (title) => {
-  const first = title.split(/(?<=[.:?!])\s|\s[–-]\s/)[0].replace(/[:,;]$/, "");
-  return first.length > 110 ? `${first.slice(0, 107)}…` : first;
-};
+// Views split by platform: one stacked bar (length = share of the top video) and the numbers.
+function ViewsSplit({ group, maxViews }) {
+  const parts = PLATFORMS.filter((p) => group.byPlatform[p.key]).map((p) => ({ ...p, views: group.byPlatform[p.key].views }));
+  return (
+    <>
+      <span className="mt-1 flex h-1 gap-0.5 overflow-hidden rounded-full" style={{ width: `${(group.views / maxViews) * 100}%` }}>
+        {parts.map((p) =>
+          p.views ? <span key={p.key} className={`block h-1 ${p.bg}`} style={{ flexGrow: p.views }} /> : null
+        )}
+      </span>
+      <span className="mt-1 flex justify-end gap-2 text-[11px] text-muted">
+        {parts.map((p) => (
+          <span key={p.key} className="flex items-center gap-1 whitespace-nowrap">
+            <FontAwesomeIcon icon={p.icon} style={{ color: p.color }} aria-label={p.label} />
+            {compact(p.views)}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
 
-export default function VideoTable({ videos, showPlatform }) {
+// `rows`: per-platform items ({ platform, groupKey, ... }) or, with `grouped`, cross-platform
+// groups from groupVideos. Every row opens the video's detail page.
+export default function VideoTable({ rows: input, grouped = false, showPlatform }) {
+  const navigate = useNavigate();
   const [sort, setSort] = useState("views");
   const [expanded, setExpanded] = useState(false);
-  const rows = [...videos]
-    .map((v) => ({ ...v, rate: v.views ? v.engagements / v.views : 0 }))
-    .sort((a, b) => (sort === "date" ? b.date.localeCompare(a.date) : b[sort] - a[sort]));
+  const rows = [...input]
+    .map((v) => ({ ...v, rate: v.views ? v.engagements / v.views : 0, to: videoPath(grouped ? v.key : v.groupKey) }))
+    .sort((a, b) => (sort === "date" ? parseDate(b.sortDate) - parseDate(a.sortDate) : b[sort] - a[sort]));
   const shown = expanded ? rows : rows.slice(0, 10);
   const maxViews = Math.max(...rows.map((r) => r.views), 1);
+  const noun = grouped ? "videos" : "uploads";
 
   return (
     <div className="space-y-3">
@@ -43,24 +65,41 @@ export default function VideoTable({ videos, showPlatform }) {
           </thead>
           <tbody>
             {shown.map((v) => {
-              const p = platformByKey[v.platform];
+              const p = !grouped && platformByKey[v.platform];
               return (
-                <tr key={`${v.platform}-${v.id}`} className="border-b border-line/60">
+                <tr
+                  key={grouped ? v.key : `${v.platform}-${v.id}`}
+                  onClick={() => navigate(v.to)}
+                  className="cursor-pointer border-b border-line/60 hover:bg-subtle/60"
+                >
                   <td className="py-2 pr-3">
-                    <a href={v.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 text-body hover:text-accent">
-                      {showPlatform && <FontAwesomeIcon icon={p.icon} className="mt-1 shrink-0" style={{ color: p.color }} aria-label={p.label} />}
+                    {/* The link carries keyboard access; the row click is a larger mouse target. */}
+                    <Link to={v.to} onClick={(e) => e.stopPropagation()} className="flex items-start gap-2 text-body hover:text-accent">
+                      {grouped ? (
+                        <span className="mt-1 flex shrink-0 gap-1" aria-label={v.platforms.map((k) => platformByKey[k].label).join(", ")}>
+                          {v.platforms.map((k) => (
+                            <FontAwesomeIcon key={k} icon={platformByKey[k].icon} style={{ color: platformByKey[k].color }} />
+                          ))}
+                        </span>
+                      ) : (
+                        showPlatform && <FontAwesomeIcon icon={p.icon} className="mt-1 shrink-0" style={{ color: p.color }} aria-label={p.label} />
+                      )}
                       <span className="line-clamp-2">{headline(v.title) || "(untitled)"}</span>
-                    </a>
+                    </Link>
                   </td>
                   <td className="px-2 py-2 text-right">
                     <span className="font-semibold tabular-nums text-ink">{exact(v.views)}</span>
-                    <span className="mt-1 block h-1 rounded-full bg-subtle">
-                      <span className={`block h-1 rounded-full ${p.bg}`} style={{ width: `${(v.views / maxViews) * 100}%` }} />
-                    </span>
+                    {grouped ? (
+                      <ViewsSplit group={v} maxViews={maxViews} />
+                    ) : (
+                      <span className="mt-1 block h-1 rounded-full bg-subtle">
+                        <span className={`block h-1 rounded-full ${p.bg}`} style={{ width: `${(v.views / maxViews) * 100}%` }} />
+                      </span>
+                    )}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums text-body">{exact(v.engagements)}</td>
                   <td className="px-2 py-2 text-right tabular-nums text-body">{percent(v.rate)}</td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right text-muted">{shortDate(v.date)}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right text-muted">{shortDate(v.sortDate)}</td>
                 </tr>
               );
             })}
@@ -69,7 +108,7 @@ export default function VideoTable({ videos, showPlatform }) {
       </div>
       {rows.length > 10 && (
         <button type="button" onClick={() => setExpanded(!expanded)} className="text-sm font-semibold text-accent hover:underline">
-          {expanded ? "Show top 10" : `Show all ${rows.length} videos`}
+          {expanded ? "Show top 10" : `Show all ${rows.length} ${noun}`}
         </button>
       )}
     </div>

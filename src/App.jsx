@@ -12,6 +12,7 @@ import { PATHS, STUDY_PAGES } from "./routes";
 // The map data is ~160 KB, so the Places page loads on demand.
 const Places = lazy(() => import("./pages/Places"));
 const ChannelStats = lazy(() => import("./pages/ChannelStats"));
+const VideoDetail = lazy(() => import("./pages/VideoDetail"));
 
 export default function App() {
   return (
@@ -43,6 +44,16 @@ export default function App() {
               <PageContent>
                 <Suspense fallback={<p className="text-muted">Loading…</p>}>
                   <ChannelStats />
+                </Suspense>
+              </PageContent>
+            }
+          />
+          <Route
+            path={`${PATHS.channel}/video/:groupKey`}
+            element={
+              <PageContent>
+                <Suspense fallback={<p className="text-muted">Loading…</p>}>
+                  <VideoDetail />
                 </Suspense>
               </PageContent>
             }

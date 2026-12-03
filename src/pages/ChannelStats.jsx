@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import Section from "../components/ui/Section";
 import useSocialStats from "../hooks/useSocialStats";
+import useVideoGroups from "../hooks/useVideoGroups";
 import PlatformFilter from "../components/stats/PlatformFilter";
 import Segmented from "../components/stats/Segmented";
 import TrendChart from "../components/stats/TrendChart";
@@ -8,6 +9,7 @@ import ShareBar from "../components/stats/ShareBar";
 import VideoTable from "../components/stats/VideoTable";
 import Monetization from "../components/stats/Monetization";
 import { PLATFORMS, METRICS, compact, exact, percent } from "../components/stats/platforms";
+import { Card, Tile } from "../components/stats/Card";
 
 const RANGES = [
   { key: "7", label: "7d" },
@@ -21,30 +23,6 @@ const MODES = [
 ];
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
 
-function Card({ title, actions, children }) {
-  return (
-    <div className="space-y-4 rounded-xl border border-line bg-card p-4 sm:p-5">
-      {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-ink">{title}</h3>
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
-
-function Tile({ label, value, hint }) {
-  return (
-    <div className="rounded-xl border border-line bg-card p-4">
-      <p className="text-xl font-bold tabular-nums text-ink sm:text-2xl">{value}</p>
-      <p className="text-sm text-muted">{label}</p>
-      {hint && <p className="mt-1 text-xs text-faint">{hint}</p>}
-    </div>
-  );
-}
-
 export default function ChannelStats() {
   const stats = useSocialStats();
   const [filter, setFilter] = useState("all");
@@ -52,6 +30,7 @@ export default function ChannelStats() {
   const [mode, setMode] = useState("total");
   const [range, setRange] = useState("30");
 
+  const groups = useVideoGroups(stats);
   const available = useMemo(() => PLATFORMS.filter((p) => stats?.platforms[p.key]).map((p) => p.key), [stats]);
   const keys = filter === "all" ? available : [filter];
 
@@ -76,7 +55,16 @@ export default function ChannelStats() {
   const sum = (m) => selected.reduce((t, p) => t + (p[m] || 0), 0);
   const views = sum("views");
   const engagements = sum("engagements");
-  const videos = keys.flatMap((k) => (stats.platforms[k].items || []).map((v) => ({ ...v, platform: k })));
+  const groupOf = new Map(groups.flatMap((g) => g.items.map((it) => [`${it.platform}-${it.id}`, g.key])));
+  const videos =
+    filter === "all"
+      ? groups.map((g) => ({ ...g, sortDate: g.date }))
+      : (stats.platforms[filter].items || []).map((v) => ({
+          ...v,
+          platform: filter,
+          groupKey: groupOf.get(`${filter}-${v.id}`),
+          sortDate: v.publishedAt || v.date,
+        }));
 
   return (
     <Section title="Channel stats">
@@ -125,7 +113,13 @@ export default function ChannelStats() {
       </Card>
 
       <Card title="Videos">
-        <VideoTable videos={videos} showPlatform={filter === "all"} />
+        <VideoTable rows={videos} grouped={filter === "all"} showPlatform={false} />
+        <p className="text-xs text-faint">
+          {filter === "all"
+            ? "One row per video: the same upload on TikTok, YouTube and Facebook is counted together."
+            : "One row per upload on this platform."}{" "}
+          Open a video for its numbers on every platform.
+        </p>
       </Card>
     </Section>
   );

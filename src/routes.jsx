@@ -24,6 +24,7 @@ export const PATHS = {
 };
 
 export const studyPath = (slug) => `${PATHS.study}/${slug}`;
+export const videoPath = (groupKey) => `${PATHS.channel}/video/${groupKey}`;
 
 // One table drives both <Routes> (App) and the tab bar (TopBar).
 export const STUDY_PAGES = [
