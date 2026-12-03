@@ -35,8 +35,12 @@ export const vnDateTime = (d) =>
 // 172 → "2:52"
 export const duration = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-// Facebook returns the whole description as the title; keep the first sentence.
+// Facebook returns the whole description as the title; keep the first sentence
+// (or two, when the first is only a short lead-in such as "Mùa hè 1974:").
 export const headline = (title) => {
-  const first = (title || "").split(/(?<=[.:?!])\s|\s[–-]\s/)[0].replace(/[:,;]$/, "");
+  const parts = (title || "").split(/(?<=[.:?!])\s|\s[–-]\s/);
+  let first = parts[0];
+  for (let i = 1; first.length < 25 && i < parts.length; i += 1) first += `${/[.:?!]$/.test(first) ? " " : " – "}${parts[i]}`;
+  first = first.replace(/[:,;]$/, "");
   return first.length > 110 ? `${first.slice(0, 107)}…` : first;
 };
