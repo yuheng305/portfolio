@@ -11,6 +11,14 @@ export const youtubeConfigured = Boolean(key && channelId);
 
 const api = (path, params) => fetchJSON(`${API}/${path}?${new URLSearchParams({ ...params, key })}`);
 
+// ISO 8601 duration → seconds ("PT2M52S" → 172); null if the format is unexpected.
+function isoSeconds(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso || "");
+  if (!m) return null;
+  const [d, h, min, sec] = m.slice(1).map((n) => Number(n) || 0);
+  return d * 86400 + h * 3600 + min * 60 + sec;
+}
+
 export async function getYouTubeStats() {
   const { items = [] } = await api("channels", { part: "statistics,contentDetails", id: channelId });
   const channel = items[0];
@@ -33,11 +41,12 @@ export async function getYouTubeStats() {
   const videos = [];
   for (let i = 0; i < uploadsList.length; i += 50) {
     const ids = uploadsList.slice(i, i + 50).map((u) => u.id);
-    const page = await api("videos", { part: "statistics", id: ids.join(",") });
+    const page = await api("videos", { part: "statistics,contentDetails", id: ids.join(",") });
     videos.push(...page.items);
   }
 
   const statsById = new Map(videos.map((v) => [v.id, v.statistics]));
+  const durationById = new Map(videos.map((v) => [v.id, isoSeconds(v.contentDetails?.duration)]));
   const videoItems = uploadsList
     // Scheduled (not yet public) uploads have no statistics.
     .filter((u) => statsById.has(u.id) && new Date(u.date) <= new Date())
@@ -50,6 +59,12 @@ export async function getYouTubeStats() {
         url: `https://www.youtube.com/shorts/${u.id}`,
         views: Number(s.viewCount) || 0,
         engagements: (Number(s.likeCount) || 0) + (Number(s.commentCount) || 0),
+        // Hidden like counts come back without likeCount; YouTube has no public share count.
+        likes: s.likeCount === undefined ? null : Number(s.likeCount),
+        comments: s.commentCount === undefined ? null : Number(s.commentCount),
+        shares: null,
+        duration: durationById.get(u.id) ?? null,
+        thumbnail: `https://i.ytimg.com/vi/${u.id}/mqdefault.jpg`,
       };
     });
 

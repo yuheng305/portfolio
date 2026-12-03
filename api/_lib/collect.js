@@ -13,6 +13,9 @@ const PLATFORMS = [
 
 const METRICS = ["followers", "views", "engagements", "videos"];
 const HISTORY_KEY = "social:daily";
+// Per-video readings, one field per VN day: { tiktok: { <id>: [views, likes, comments, shares] }, ... }.
+// Null marks a count the platform doesn't give. Backfilled platforms also carry source: "log".
+export const VIDEO_HISTORY_KEY = "social:videos";
 
 // Days are counted in Vietnam time, where the channels post.
 const vnDate = (d = new Date()) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -42,12 +45,22 @@ export async function collectStats() {
 export async function saveSnapshot({ platforms }) {
   if (!redisConfigured || Object.keys(platforms).length === 0) return;
   const day = vnDate();
-  const previous = JSON.parse((await redis("HGET", HISTORY_KEY, day)) || "{}");
-  const today = { ...previous };
+  const [previous, previousVideos] = await Promise.all([
+    redis("HGET", HISTORY_KEY, day),
+    redis("HGET", VIDEO_HISTORY_KEY, day),
+  ]);
+  const today = JSON.parse(previous || "{}");
+  const videos = JSON.parse(previousVideos || "{}");
   for (const [name, p] of Object.entries(platforms)) {
     today[name] = Object.fromEntries(METRICS.map((m) => [m, p[m] || 0]));
+    videos[name] = Object.fromEntries(
+      (p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])
+    );
   }
-  await redis("HSET", HISTORY_KEY, day, JSON.stringify(today));
+  await Promise.all([
+    redis("HSET", HISTORY_KEY, day, JSON.stringify(today)),
+    redis("HSET", VIDEO_HISTORY_KEY, day, JSON.stringify(videos)),
+  ]);
 }
 
 // [{ date: "2026-11-24", tiktok: {...}, youtube: {...}, facebook: {...} }, ...] oldest first.
@@ -56,5 +69,25 @@ export async function loadHistory() {
   const flat = (await redis("HGETALL", HISTORY_KEY)) || [];
   const days = [];
   for (let i = 0; i < flat.length; i += 2) days.push({ date: flat[i], ...JSON.parse(flat[i + 1]) });
+  return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// [{ date, tiktok: { <id>: [...] }, ... }] oldest first. `only` ({ tiktok: Set(ids), ... }) keeps
+// just those videos, so a detail page needn't download every video's history.
+export async function loadVideoHistory(only) {
+  if (!redisConfigured) return [];
+  const flat = (await redis("HGETALL", VIDEO_HISTORY_KEY)) || [];
+  const days = [];
+  for (let i = 0; i < flat.length; i += 2) {
+    const entry = JSON.parse(flat[i + 1]);
+    if (only) {
+      for (const [name, videos] of Object.entries(entry)) {
+        const kept = Object.entries(videos).filter(([id]) => only[name]?.has(id));
+        if (kept.length) entry[name] = Object.fromEntries(videos.source ? [...kept, ["source", videos.source]] : kept);
+        else delete entry[name];
+      }
+    }
+    days.push({ date: flat[i], ...entry });
+  }
   return days.sort((a, b) => a.date.localeCompare(b.date));
 }

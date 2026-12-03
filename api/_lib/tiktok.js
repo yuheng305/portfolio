@@ -62,6 +62,10 @@ export async function getAccessToken() {
   }
 }
 
+const VIDEO_FIELDS = "id,title,video_description,create_time,share_url,view_count,like_count,comment_count,share_count";
+const EXTRA_FIELDS = "duration,cover_image_url";
+const count = (n) => (Number.isFinite(n) ? n : null);
+
 export async function getTikTokStats() {
   const accessToken = await getAccessToken();
   const auth = { Authorization: `Bearer ${accessToken}` };
@@ -71,13 +75,19 @@ export async function getTikTokStats() {
     { headers: auth }
   );
 
-  const videos = await collectPages(async (cursor) => {
-    const { data } = await fetchJSON(`${OPEN_API}/video/list/?fields=id,title,video_description,create_time,share_url,view_count,like_count,comment_count,share_count`, {
-      method: "POST",
-      headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ max_count: 20, ...(cursor && { cursor }) }),
+  const listVideos = (fields) =>
+    collectPages(async (cursor) => {
+      const { data } = await fetchJSON(`${OPEN_API}/video/list/?fields=${fields}`, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ max_count: 20, ...(cursor && { cursor }) }),
+      });
+      return { items: data.videos || [], next: data.has_more ? data.cursor : null };
     });
-    return { items: data.videos || [], next: data.has_more ? data.cursor : null };
+  // Duration and cover are extras for the video detail page: if TikTok rejects them, drop them.
+  const videos = await listVideos(`${VIDEO_FIELDS},${EXTRA_FIELDS}`).catch((err) => {
+    console.error("[social-stats] tiktok extra fields:", err.message);
+    return listVideos(VIDEO_FIELDS);
   });
 
   const { user } = userData;
@@ -93,6 +103,11 @@ export async function getTikTokStats() {
       url: v.share_url,
       views: v.view_count || 0,
       engagements: (v.like_count || 0) + (v.comment_count || 0) + (v.share_count || 0),
+      likes: count(v.like_count),
+      comments: count(v.comment_count),
+      shares: count(v.share_count),
+      duration: count(v.duration),
+      thumbnail: v.cover_image_url || null,
     })),
   };
 }
