@@ -14,7 +14,8 @@ const PLATFORMS = [
 const METRICS = ["followers", "views", "engagements", "videos"];
 const HISTORY_KEY = "social:daily";
 // Per-video readings, one field per VN day: { tiktok: { <id>: [views, likes, comments, shares] }, ... }.
-// Null marks a count the platform doesn't give. Backfilled platforms also carry source: "log".
+// Null marks a count the platform doesn't give. Each platform also carries `at` (ISO time of the
+// reading, so growth can be interpolated) and, when backfilled, source: "log".
 export const VIDEO_HISTORY_KEY = "social:videos";
 
 // Days are counted in Vietnam time, where the channels post.
@@ -42,7 +43,7 @@ export async function collectStats() {
 
 // Overwrites today's entry with the latest totals; a day keeps its last reading.
 // Partial results (a platform failed) only update the platforms that loaded.
-export async function saveSnapshot({ platforms }) {
+export async function saveSnapshot({ platforms, updatedAt }) {
   if (!redisConfigured || Object.keys(platforms).length === 0) return;
   const day = vnDate();
   const [previous, previousVideos] = await Promise.all([
@@ -53,9 +54,10 @@ export async function saveSnapshot({ platforms }) {
   const videos = JSON.parse(previousVideos || "{}");
   for (const [name, p] of Object.entries(platforms)) {
     today[name] = Object.fromEntries(METRICS.map((m) => [m, p[m] || 0]));
-    videos[name] = Object.fromEntries(
-      (p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])
-    );
+    videos[name] = {
+      ...Object.fromEntries((p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])),
+      at: updatedAt,
+    };
   }
   await Promise.all([
     redis("HSET", HISTORY_KEY, day, JSON.stringify(today)),
@@ -83,7 +85,8 @@ export async function loadVideoHistory(only) {
     if (only) {
       for (const [name, videos] of Object.entries(entry)) {
         const kept = Object.entries(videos).filter(([id]) => only[name]?.has(id));
-        if (kept.length) entry[name] = Object.fromEntries(videos.source ? [...kept, ["source", videos.source]] : kept);
+        const meta = Object.entries(videos).filter(([id]) => id === "at" || id === "source");
+        if (kept.length) entry[name] = Object.fromEntries([...kept, ...meta]);
         else delete entry[name];
       }
     }

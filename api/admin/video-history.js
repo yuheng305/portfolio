@@ -1,6 +1,6 @@
 // POST /api/admin/video-history — backfill per-video views for days before live per-video
 // tracking began (from the 15-minute views log kept next to the channel's videos).
-// Body: { days: { "YYYY-MM-DD": { tiktok: { <id>: views | [views, likes, comments, shares] }, ... } } }.
+// Body: { days: { "YYYY-MM-DD": { tiktok: { <id>: views | [views, likes, comments, shares], at?: ISO }, ... } } }.
 // Guarded by ADMIN_SECRET as a bearer token. Never overwrites a platform written live for that
 // day; backfilled platforms are tagged source: "log" (a later backfill may replace them).
 import { redis, redisConfigured } from "../_lib/redis.js";
@@ -31,11 +31,12 @@ export default async function handler(req, res) {
         continue;
       }
       const videos = {};
-      for (const [id, value] of Object.entries(entry[name])) {
+      const { at, ...readings } = entry[name];
+      for (const [id, value] of Object.entries(readings)) {
         const [views, likes, comments, shares] = Array.isArray(value) ? value : [value];
         if (Number.isFinite(views)) videos[id] = [views, count(likes), count(comments), count(shares)];
       }
-      current[name] = { ...videos, source: "log" };
+      current[name] = { ...videos, ...(typeof at === "string" && !Number.isNaN(Date.parse(at)) && { at }), source: "log" };
       changed = true;
     }
     if (changed) {
