@@ -90,7 +90,7 @@ export async function loadVideoHistory(only) {
         else delete entry[name];
       }
     }
-    days.push({ date: flat[i], ...entry });
+    if (!only || Object.keys(entry).length > 0) days.push({ date: flat[i], ...entry });
   }
   return days.sort((a, b) => a.date.localeCompare(b.date));
 }
