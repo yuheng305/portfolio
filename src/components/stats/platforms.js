@@ -20,5 +20,23 @@ const pctFmt = new Intl.NumberFormat("en", { style: "percent", maximumFractionDi
 export const compact = (n) => compactFmt.format(n);
 export const exact = (n) => exactFmt.format(n);
 export const percent = (r) => pctFmt.format(r);
+// Facebook writes "+0000" offsets, which some browsers can't parse.
+export const parseDate = (d) => new Date(String(d).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
 export const shortDate = (d) =>
-  new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
+  parseDate(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
+export const vnDateTime = (d) =>
+  parseDate(d).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+// 172 → "2:52"
+export const duration = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+// Facebook returns the whole description as the title; keep the first sentence.
+export const headline = (title) => {
+  const first = (title || "").split(/(?<=[.:?!])\s|\s[–-]\s/)[0].replace(/[:,;]$/, "");
+  return first.length > 110 ? `${first.slice(0, 107)}…` : first;
+};

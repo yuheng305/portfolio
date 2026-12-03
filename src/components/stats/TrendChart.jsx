@@ -29,7 +29,28 @@ function niceTicks(lo, hi, count = 4) {
 
 // One line per platform over the daily snapshots. `mode` "total" plots the running total,
 // "daily" plots the change since the previous snapshot.
-export default function TrendChart({ history, keys, metric, mode }) {
+const SOURCE_LABEL = { analytics: "analytics", log: "views log" };
+const CHANNEL_NOTE = (
+  <>
+    Dashed: daily figures from each platform's own analytics (TikTok Studio, YouTube Studio, Meta Business Suite), added
+    before live tracking began on 24 Nov. Solid: the live counters. The two can differ slightly; YouTube Analytics, for
+    example, counts more views than the public view counter.
+  </>
+);
+
+// Days whose entry carries a `source` (analytics, log) are backfilled and drawn dashed.
+// `strictSources`: a daily change needs both days from the same source (analytics and the live
+// counters count differently); per-video logs read the same counter, so the video page turns it off.
+export default function TrendChart({
+  history,
+  keys,
+  metric,
+  mode,
+  backfillNote = CHANNEL_NOTE,
+  emptyText,
+  label = "Daily trend by platform",
+  strictSources = true,
+}) {
   const boxRef = useRef(null);
   const width = useWidth(boxRef);
   const [hover, setHover] = useState(null);
@@ -41,32 +62,34 @@ export default function TrendChart({ history, keys, metric, mode }) {
         history.forEach((day, i) => {
           const v = day[key]?.[metric];
           if (v === undefined) return;
-          const backfill = day[key].source === "analytics";
+          const source = day[key].source;
+          const backfill = Boolean(source);
           if (mode === "daily") {
             // A daily change needs the previous calendar day from the same source:
             // analytics and the live counters count slightly differently.
             const prev = history[i - 1];
             const p = prev?.[key];
             const consecutive = prev && Date.parse(day.date) - Date.parse(prev.date) === 86_400_000;
-            if (!consecutive || p?.[metric] === undefined || (p.source === "analytics") !== backfill) return;
-            points.push({ date: day.date, value: v - p[metric], backfill });
-          } else points.push({ date: day.date, value: v, backfill });
+            if (!consecutive || p?.[metric] === undefined || (strictSources && Boolean(p.source) !== backfill)) return;
+            points.push({ date: day.date, value: v - p[metric], backfill, source });
+          } else points.push({ date: day.date, value: v, backfill, source });
         });
         return { key, points };
       })
       .filter((s) => s.points.length > 0);
-  }, [history, keys, metric, mode]);
+  }, [history, keys, metric, mode, strictSources]);
 
   const dates = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort(), [series]);
 
   if (dates.length < 2) {
     return (
       <div ref={boxRef} className="flex h-40 items-center justify-center rounded-lg bg-subtle px-6 text-center text-sm text-muted">
-        {history.length === 0
+        {emptyText ||
+          (history.length === 0
           ? "No daily history yet."
           : `Daily history started on ${shortDate(history[0].date)}. The chart adds one point per day, so the trend shows from the ${
               mode === "daily" ? "third" : "second"
-            } day.`}
+            } day.`)}
       </div>
     );
   }
@@ -108,7 +131,7 @@ export default function TrendChart({ history, keys, metric, mode }) {
 
   return (
     <div ref={boxRef} className="relative">
-      <svg width={width} height={HEIGHT} role="img" aria-label="Daily trend by platform" className="block">
+      <svg width={width} height={HEIGHT} role="img" aria-label={label} className="block">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={M.left} x2={M.left + innerW} y1={y(t)} y2={y(t)} className="stroke-line" strokeWidth="1" />
@@ -161,13 +184,7 @@ export default function TrendChart({ history, keys, metric, mode }) {
           onPointerLeave={() => setHover(null)}
         />
       </svg>
-      {hasBackfill && (
-        <p className="mt-2 text-xs text-faint">
-          Dashed: daily figures from each platform's own analytics (TikTok Studio, YouTube Studio, Meta Business Suite),
-          added before live tracking began on 24 Nov. Solid: the live counters. The two can differ slightly; YouTube
-          Analytics, for example, counts more views than the public view counter.
-        </p>
-      )}
+      {hasBackfill && backfillNote && <p className="mt-2 text-xs text-faint">{backfillNote}</p>}
       {hoverDate && (
         <div
           className="pointer-events-none absolute top-2 z-10 min-w-[9rem] rounded-lg border border-line bg-card px-3 py-2 text-xs shadow-lg"
@@ -182,7 +199,7 @@ export default function TrendChart({ history, keys, metric, mode }) {
                 <span className="font-semibold text-ink">{(mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value)}</span>
                 <span className="text-muted">
                   {platformByKey[s.key].label}
-                  {p.backfill && " · analytics"}
+                  {p.source && ` · ${SOURCE_LABEL[p.source] || p.source}`}
                 </span>
               </p>
             ) : null;
