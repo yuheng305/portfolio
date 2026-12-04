@@ -30,6 +30,11 @@ function niceTicks(lo, hi, count = 4) {
 // One line per platform over the daily snapshots. `mode` "total" plots the running total,
 // "daily" plots the change since the previous snapshot.
 const SOURCE_LABEL = { analytics: "analytics", log: "views log" };
+// Vietnam clock time of a reading, e.g. "15:40".
+const vnTime = (iso) =>
+  new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+// A day whose last reading came before 23:00 (Vietnam) is still counting: today, mostly.
+const partialDay = (iso) => Boolean(iso) && Number(vnTime(iso).slice(0, 2)) < 23;
 const CHANNEL_NOTE = (
   <>
     Dashed: daily figures from each platform's own analytics (TikTok Studio, YouTube Studio, Meta Business Suite), added
@@ -71,7 +76,7 @@ export default function TrendChart({
             const p = prev?.[key];
             const consecutive = prev && Date.parse(day.date) - Date.parse(prev.date) === 86_400_000;
             if (!consecutive || p?.[metric] === undefined || (strictSources && Boolean(p.source) !== backfill)) return;
-            points.push({ date: day.date, value: v - p[metric], backfill, source });
+            points.push({ date: day.date, value: v - p[metric], backfill, source, at: day[key].at });
           } else points.push({ date: day.date, value: v, backfill, source });
         });
         return { key, points };
@@ -200,6 +205,7 @@ export default function TrendChart({
                 <span className="text-muted">
                   {platformByKey[s.key].label}
                   {p.source && ` · ${SOURCE_LABEL[p.source] || p.source}`}
+                  {mode === "daily" && partialDay(p.at) && ` · so far (to ${vnTime(p.at)})`}
                 </span>
               </p>
             ) : null;

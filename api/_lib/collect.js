@@ -53,7 +53,8 @@ export async function saveSnapshot({ platforms, updatedAt }) {
   const today = JSON.parse(previous || "{}");
   const videos = JSON.parse(previousVideos || "{}");
   for (const [name, p] of Object.entries(platforms)) {
-    today[name] = Object.fromEntries(METRICS.map((m) => [m, p[m] || 0]));
+    // `at` = when the reading was taken, so the chart can tell a day that ended early.
+    today[name] = { ...Object.fromEntries(METRICS.map((m) => [m, p[m] || 0])), at: updatedAt };
     videos[name] = {
       ...Object.fromEntries((p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])),
       at: updatedAt,

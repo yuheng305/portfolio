@@ -1,7 +1,9 @@
 // GET /api/tiktok/keepalive — called daily by Vercel Cron (see vercel.json).
 // Refreshing the access token also rotates the refresh token, so TikTok access never
 // lapses even if nobody opens the site for months. The same run saves the day's stats
-// snapshot, so the dashboard history has no gaps on days without visitors.
+// snapshot, so the dashboard history has no gaps on days without visitors. It runs at 16:50 UTC
+// (23:50 in Vietnam) so each day's entry holds an end-of-day reading, making daily changes
+// comparable (a day used to end at whenever the last visitor happened to load the page).
 // Vercel sends CRON_SECRET as a bearer token.
 import { getAccessToken, tiktokConfigured } from "../_lib/tiktok.js";
 import { collectStats, saveSnapshot } from "../_lib/collect.js";
