@@ -152,6 +152,9 @@ export default function TrendChart({
   ends.forEach((e, i) => {
     if (i > 0 && e.y - ends[i - 1].y < 14) e.y = ends[i - 1].y + 14;
   });
+  // Lines ending near zero would push labels below the plot onto the date axis: shift them back up.
+  const overflow = ends.length ? ends[ends.length - 1].y - (M.top + innerH - 4) : 0;
+  if (overflow > 0) ends.forEach((e) => (e.y -= overflow));
 
   const xLabelEvery = Math.ceil(dates.length / Math.max(Math.floor(innerW / 70), 1));
 
