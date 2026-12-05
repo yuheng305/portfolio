@@ -17,6 +17,9 @@ const HISTORY_KEY = "social:daily";
 // Null marks a count the platform doesn't give. Each platform also carries `at` (ISO time of the
 // reading, so growth can be interpolated) and, when backfilled, source: "log".
 export const VIDEO_HISTORY_KEY = "social:videos";
+// Last 60 scheduled snapshot runs (Vercel cron, GitHub Actions backup), newest first, so a missed
+// end-of-day reading can be traced: Vercel's Hobby plan keeps only about an hour of logs.
+const RUNS_KEY = "social:runs";
 
 // Days are counted in Vietnam time, where the channels post.
 const vnDate = (d = new Date()) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -94,4 +97,20 @@ export async function loadVideoHistory(only) {
     if (!only || Object.keys(entry).length > 0) days.push({ date: flat[i], ...entry });
   }
   return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Records one scheduled run: { src, at, ...result }. Never throws: logging must not fail the run.
+export async function logRun(src, result) {
+  if (!redisConfigured) return;
+  try {
+    await redis("LPUSH", RUNS_KEY, JSON.stringify({ src, at: new Date().toISOString(), ...result }));
+    await redis("LTRIM", RUNS_KEY, 0, 59);
+  } catch (err) {
+    console.error("[runs]", err.message);
+  }
+}
+
+export async function loadRuns(n = 20) {
+  if (!redisConfigured) return [];
+  return ((await redis("LRANGE", RUNS_KEY, 0, n - 1)) || []).map((r) => JSON.parse(r));
 }

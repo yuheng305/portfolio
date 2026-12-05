@@ -6,7 +6,7 @@
 // comparable (a day used to end at whenever the last visitor happened to load the page).
 // Vercel sends CRON_SECRET as a bearer token.
 import { getAccessToken, tiktokConfigured } from "../_lib/tiktok.js";
-import { collectStats, saveSnapshot } from "../_lib/collect.js";
+import { collectStats, saveSnapshot, logRun } from "../_lib/collect.js";
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -21,11 +21,14 @@ export default async function handler(req, res) {
     result.tiktok = "failed";
   }
   try {
-    await saveSnapshot(await collectStats());
+    const stats = await collectStats();
+    await saveSnapshot(stats);
     result.snapshot = "ok";
+    result.platforms = Object.keys(stats.platforms);
   } catch (err) {
     console.error("[keepalive] snapshot:", err.message);
     result.snapshot = "failed";
   }
+  await logRun("vercel-cron", result);
   res.status(result.tiktok === "failed" ? 500 : 200).json(result);
 }

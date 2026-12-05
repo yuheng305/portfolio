@@ -1,0 +1,27 @@
+# Backup for the end-of-day channel snapshot. Vercel's cron (vercel.json, 23:50 VN) missed at least
+# 23/11 and 5/12/2026, leaving days ended early or missing. Each call to /api/social-stats saves
+# today's reading (the last one of the VN day wins), so this just calls it near midnight VN.
+# GitHub may start scheduled jobs late, hence three tries; a try after 17:00 UTC only writes
+# an early reading for the next day, which later calls overwrite.
+name: Daily channel snapshot
+on:
+  schedule:
+    - cron: "20 16 * * *"
+    - cron: "40 16 * * *"
+    - cron: "52 16 * * *"
+  workflow_dispatch:
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Save snapshot
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/out.json -w '%{http_code}' -m 90 \
+              "https://portfolio-nqh305.vercel.app/api/social-stats?src=github-actions&t=$(date +%s)")
+            echo "try $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 30
+          done
+          exit 1
