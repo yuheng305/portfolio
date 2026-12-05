@@ -111,11 +111,32 @@ export default function TrendChart({
   const x = (date) => M.left + ((Date.parse(date) - t0) / span) * innerW;
   const y = (v) => M.top + innerH - ((v - yMin) / (yMax - yMin || 1)) * innerH;
 
-  const onMove = (e) => {
+  // Scrubbing works the same with a mouse, a finger or a pen: the nearest day follows the pointer.
+  // On touch, the overlay claims only horizontal drags (touch-action: pan-y), so a vertical swipe
+  // still scrolls the page; a tap picks a day and the choice stays until the next touch.
+  const pick = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left + M.left; // the overlay starts at M.left
     const nearest = dates.reduce((best, d) => (Math.abs(x(d) - px) < Math.abs(x(best) - px) ? d : best), dates[0]);
     setHover(nearest);
+  };
+  const onDown = (e) => {
+    if (e.pointerType !== "mouse") e.currentTarget.setPointerCapture?.(e.pointerId);
+    pick(e);
+  };
+  const onMove = (e) => {
+    // A finger only scrubs while down; a mouse previews on hover.
+    if (e.pointerType === "mouse" || e.buttons || e.currentTarget.hasPointerCapture?.(e.pointerId)) pick(e);
+  };
+  const onLeave = (e) => {
+    if (e.pointerType === "mouse") setHover(null);
+  };
+  const onKey = (e) => {
+    const i = dates.indexOf(hoverDate || dates[dates.length - 1]);
+    const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: dates.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setHover(dates[Math.min(Math.max(next, 0), dates.length - 1)]);
   };
 
   // Direct labels at the line ends, nudged apart so they never overlap.
@@ -131,11 +152,33 @@ export default function TrendChart({
   // Hover stores only the date; its position follows the current scale (metric/mode changes).
   const hoverDate = hover && dates.includes(hover) ? hover : null;
   const hoverX = hoverDate && x(hoverDate);
+  // The readout above the chart always shows a day: the one picked, else the latest.
+  const shownDate = hoverDate || dates[dates.length - 1];
 
   const hasBackfill = series.some((s) => s.points.some((p) => p.backfill));
 
   return (
     <div ref={boxRef} className="relative">
+      <div className="mb-2 flex min-h-[2.75rem] flex-wrap items-baseline gap-x-4 gap-y-1 text-xs" aria-live="polite">
+        <span className="w-full text-muted sm:w-auto">
+          {shortDate(shownDate)}
+          {!hoverDate && " · latest"}
+        </span>
+        {series.map((s) => {
+          const p = s.points.find((pt) => pt.date === shownDate);
+          return (
+            <span key={s.key} className="flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-3" style={{ background: platformByKey[s.key].color }} />
+              <span className="text-muted">{platformByKey[s.key].label}</span>
+              <span className="font-semibold tabular-nums text-ink">
+                {p ? (mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value) : "–"}
+              </span>
+              {p?.source && <span className="text-faint">{SOURCE_LABEL[p.source] || p.source}</span>}
+              {p && mode === "daily" && partialDay(p.at) && <span className="text-faint">so far, to {vnTime(p.at)}</span>}
+            </span>
+          );
+        })}
+      </div>
       <svg width={width} height={HEIGHT} role="img" aria-label={label} className="block">
         {ticks.map((t) => (
           <g key={t}>
@@ -185,33 +228,16 @@ export default function TrendChart({
           width={innerW}
           height={innerH}
           fill="transparent"
+          style={{ touchAction: "pan-y", cursor: "crosshair" }}
+          tabIndex={0}
+          aria-label="Pick a day: drag across the chart, or use the arrow keys"
+          onPointerDown={onDown}
           onPointerMove={onMove}
-          onPointerLeave={() => setHover(null)}
+          onPointerLeave={onLeave}
+          onKeyDown={onKey}
         />
       </svg>
       {hasBackfill && backfillNote && <p className="mt-2 text-xs text-faint">{backfillNote}</p>}
-      {hoverDate && (
-        <div
-          className="pointer-events-none absolute top-2 z-10 min-w-[9rem] rounded-lg border border-line bg-card px-3 py-2 text-xs shadow-lg"
-          style={hoverX > width / 2 ? { right: width - hoverX + 12 } : { left: hoverX + 12 }}
-        >
-          <p className="mb-1 text-muted">{shortDate(hoverDate)}</p>
-          {series.map((s) => {
-            const p = s.points.find((pt) => pt.date === hoverDate);
-            return p ? (
-              <p key={s.key} className="flex items-center gap-2">
-                <span className="inline-block h-0.5 w-3" style={{ background: platformByKey[s.key].color }} />
-                <span className="font-semibold text-ink">{(mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value)}</span>
-                <span className="text-muted">
-                  {platformByKey[s.key].label}
-                  {p.source && ` · ${SOURCE_LABEL[p.source] || p.source}`}
-                  {mode === "daily" && partialDay(p.at) && ` · so far (to ${vnTime(p.at)})`}
-                </span>
-              </p>
-            ) : null;
-          })}
-        </div>
-      )}
     </div>
   );
 }
