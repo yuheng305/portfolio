@@ -121,7 +121,13 @@ export default function TrendChart({
     setHover(nearest);
   };
   const onDown = (e) => {
-    if (e.pointerType !== "mouse") e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (e.pointerType !== "mouse") {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Capture only keeps a drag going outside the plot; picking works without it.
+      }
+    }
     pick(e);
   };
   const onMove = (e) => {
@@ -159,7 +165,7 @@ export default function TrendChart({
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="mb-2 flex min-h-[2.75rem] flex-wrap items-baseline gap-x-4 gap-y-1 text-xs" aria-live="polite">
+      <div className="mb-2 flex min-h-[5rem] flex-wrap content-start sm:min-h-[2.75rem] items-baseline gap-x-4 gap-y-1 text-xs" aria-live="polite">
         <span className="w-full text-muted sm:w-auto">
           {shortDate(shownDate)}
           {!hoverDate && " · latest"}
