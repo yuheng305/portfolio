@@ -58,6 +58,8 @@ export async function saveSnapshot({ platforms, updatedAt }) {
   for (const [name, p] of Object.entries(platforms)) {
     // `at` = when the reading was taken, so the chart can tell a day that ended early.
     today[name] = { ...Object.fromEntries(METRICS.map((m) => [m, p[m] || 0])), at: updatedAt };
+    // YouTube views are a per-video sum from 3 Dec 2026; the lagging channel counter rides along.
+    if (p.channelViews !== undefined) Object.assign(today[name], { channelViews: p.channelViews, basis: "videos" });
     videos[name] = {
       ...Object.fromEntries((p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])),
       at: updatedAt,

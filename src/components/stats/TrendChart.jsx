@@ -38,8 +38,9 @@ const partialDay = (iso) => Boolean(iso) && Number(vnTime(iso).slice(0, 2)) < 23
 const CHANNEL_NOTE = (
   <>
     Dashed: daily figures from each platform's own analytics (TikTok Studio, YouTube Studio, Meta Business Suite), added
-    before live tracking began on 24 Nov. Solid: the live counters. The two can differ slightly; YouTube Analytics, for
-    example, counts more views than the public view counter.
+    before live tracking began on 24 Nov. Solid: the live counters. YouTube views are the sum of each video's counter
+    from 3 Dec (the channel-wide counter updates only in batches and ran 6–13K behind); before that, the channel
+    counter.
   </>
 );
 
@@ -76,7 +77,14 @@ export default function TrendChart({
             const p = prev?.[key];
             const consecutive = prev && Date.parse(day.date) - Date.parse(prev.date) === 86_400_000;
             if (!consecutive || p?.[metric] === undefined || (strictSources && Boolean(p.source) !== backfill)) return;
-            points.push({ date: day.date, value: v - p[metric], backfill, source, at: day[key].at });
+            // YouTube views switched from the channel counter to the per-video sum (basis "videos"):
+            // on the switch day, compare like with like so the gap between the two isn't counted as views.
+            let change = v - p[metric];
+            if (metric === "views" && (day[key].basis || null) !== (p.basis || null)) {
+              if (day[key].channelViews === undefined || p.basis) return;
+              change = day[key].channelViews - p[metric];
+            }
+            points.push({ date: day.date, value: change, backfill, source, at: day[key].at });
           } else points.push({ date: day.date, value: v, backfill, source });
         });
         return { key, points };

@@ -1,6 +1,8 @@
 // YouTube Data API v3 with an API key (public data, near real time).
-// channels.list: viewCount is exact; subscriberCount is rounded to 3 significant figures
-// (exact while the channel is under 1,000 subscribers). Likes/comments are summed per video,
+// subscriberCount is rounded to 3 significant figures (exact while the channel is under 1,000
+// subscribers). Views are the sum of the public videos' counters: the channel's viewCount is
+// refreshed only in batches and lagged the per-video sum by 6–13K views in Dec 2026, while the
+// per-video sum matched YouTube Studio's own totals. The channel counter is kept as channelViews. Likes/comments are summed per video,
 // and each upload is also returned as an item for the dashboard's video table.
 import { fetchJSON, collectPages, sum } from "./http.js";
 
@@ -71,7 +73,8 @@ export async function getYouTubeStats() {
   const { statistics } = channel;
   return {
     followers: Number(statistics.subscriberCount),
-    views: Number(statistics.viewCount),
+    views: sum(videoItems, (v) => v.views),
+    channelViews: Number(statistics.viewCount),
     engagements: sum(videos, (v) => v.statistics.likeCount) + sum(videos, (v) => v.statistics.commentCount),
     videos: Number(statistics.videoCount),
     uploads90d: videoItems.filter((v) => Date.now() - new Date(v.date) <= 90 * 86_400_000).length,
