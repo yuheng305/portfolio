@@ -195,6 +195,21 @@ export default function TrendChart({
             </span>
           );
         })}
+        {series.length > 1 &&
+          (() => {
+            // All platforms together for the shown day; only when every line has a value that day.
+            const vals = series.map((s) => s.points.find((pt) => pt.date === shownDate)?.value);
+            if (vals.some((v) => v === undefined)) return null;
+            const total = vals.reduce((a, b) => a + b, 0);
+            return (
+              <span className="flex items-center gap-1.5 sm:ml-auto">
+                <span className="text-muted">All</span>
+                <span className="font-semibold tabular-nums text-ink">
+                  {(mode === "daily" && total > 0 ? "+" : "") + exact(total)}
+                </span>
+              </span>
+            );
+          })()}
       </div>
       <svg width={width} height={HEIGHT} role="img" aria-label={label} className="block">
         {ticks.map((t) => (
