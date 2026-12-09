@@ -4,6 +4,7 @@ import { getYouTubeStats, youtubeConfigured } from "./youtube.js";
 import { getTikTokStats, tiktokConfigured } from "./tiktok.js";
 import { getFacebookStats, facebookConfigured } from "./facebook.js";
 import { redis, redisConfigured } from "./redis.js";
+import { getYouTubeQualified, ytAnalyticsConfigured } from "./ytAnalytics.js";
 
 const PLATFORMS = [
   { name: "tiktok", configured: tiktokConfigured, load: getTikTokStats },
@@ -39,6 +40,16 @@ export async function collectStats() {
     }
   });
 
+  // YPP eligibility numbers from the Analytics API ride along on the YouTube entry; a failure
+  // only drops them (the dashboard then falls back to the last values read from Studio).
+  if (platforms.youtube && ytAnalyticsConfigured) {
+    try {
+      platforms.youtube.qualified = await getYouTubeQualified();
+    } catch (err) {
+      console.error("[social-stats] youtube qualified:", err.message);
+    }
+  }
+
   const values = Object.values(platforms);
   const totals = Object.fromEntries(METRICS.map((m) => [m, values.reduce((t, p) => t + (p[m] || 0), 0)]));
   return { updatedAt: new Date().toISOString(), platforms, totals };
@@ -60,6 +71,7 @@ export async function saveSnapshot({ platforms, updatedAt }) {
     today[name] = { ...Object.fromEntries(METRICS.map((m) => [m, p[m] || 0])), at: updatedAt };
     // YouTube views are a per-video sum from 3 Dec 2026; the lagging channel counter rides along.
     if (p.channelViews !== undefined) Object.assign(today[name], { channelViews: p.channelViews, basis: "videos" });
+    if (p.qualified) today[name].qualified = p.qualified;
     videos[name] = {
       ...Object.fromEntries((p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])),
       at: updatedAt,

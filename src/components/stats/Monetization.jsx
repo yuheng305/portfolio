@@ -4,7 +4,7 @@ import { platformByKey, exact, percent, shortDate } from "./platforms";
 import { PROGRAMS, CHECKED_ON, evaluate } from "../../data/monetization";
 
 function Meter({ condition }) {
-  const { label, target, current, progress, asOf } = condition;
+  const { label, target, current, progress, asOf, approx } = condition;
   const met = progress === 1;
   return (
     <div className="space-y-1">
@@ -14,7 +14,7 @@ function Meter({ condition }) {
           {asOf && <span className="text-faint"> · as of {shortDate(asOf)}</span>}
         </span>
         <span className="whitespace-nowrap tabular-nums text-muted">
-          <span className="font-semibold text-ink">{current === undefined ? "–" : exact(current)}</span> / {exact(target)}
+          <span className="font-semibold text-ink">{current === undefined ? "–" : `${approx ? "≈" : ""}${exact(current)}`}</span> / {exact(target)}
         </span>
       </div>
       <div className="h-1.5 rounded-full bg-subtle">
@@ -91,8 +91,9 @@ export default function Monetization({ platforms, filter }) {
       </div>
       <p className="text-xs text-faint">
         Thresholds as each platform shows them for this account (checked {shortDate(CHECKED_ON)}). The percentage is the
-        weakest requirement; for “one of” it takes the closest option. Subscriber, follower and upload counts are live; the
-        others exist only inside YouTube Studio and are dated.
+        weakest requirement; for “one of” it takes the closest option. Subscriber, follower and upload counts are live. YouTube
+        qualified Shorts views and watch hours come from the YouTube Analytics API, dated by its last processed day (2–3 days
+        behind); watch hours are approximate (the API includes TV co-views, YouTube's eligibility count does not).
       </p>
     </div>
   );

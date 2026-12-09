@@ -10,6 +10,23 @@ export const CHECKED_ON = "2026-11-24";
 // counts we can see are past the threshold (e.g. a "30 days in a row" rule we cannot check).
 // A condition is { label, target, live?: (stats) => number, value?, asOf?, note? }.
 // A group with `anyOf` is met when any one of its conditions is met.
+// YouTube eligibility numbers: live from the Analytics API (api/_lib/ytAnalytics.js, dated by the
+// API's last processed day); `value`/`asOf` are the last Studio → Earn reading, used only if the
+// API call fails. Watch hours are marked approximate: the API includes TV co-views, YPP does not.
+const QUALIFIED_SHORTS = {
+  live: (s) => s.youtube?.qualified?.shortsViews90d,
+  liveAsOf: (s) => s.youtube?.qualified?.asOf,
+  value: 147_000,
+  asOf: "2026-12-03",
+};
+const QUALIFIED_HOURS = {
+  live: (s) => s.youtube?.qualified?.watchHours365d,
+  liveAsOf: (s) => s.youtube?.qualified?.asOf,
+  value: 16,
+  asOf: "2026-12-03",
+  approx: true,
+};
+
 export const PROGRAMS = [
   {
     platform: "youtube",
@@ -20,8 +37,8 @@ export const PROGRAMS = [
       { label: "Uploads in the last 90 days", target: 3, live: (s) => s.youtube?.uploads90d },
       {
         anyOf: [
-          { label: "Qualified Shorts views, last 90 days", target: 3_000_000, value: 147_000, asOf: "2026-12-03" },
-          { label: "Qualified watch hours, last 365 days", target: 3_000, value: 16, asOf: "2026-12-03" },
+          { label: "Qualified Shorts views, last 90 days", target: 3_000_000, ...QUALIFIED_SHORTS },
+          { label: "Qualified watch hours, last 365 days", target: 3_000, ...QUALIFIED_HOURS },
         ],
       },
     ],
@@ -34,8 +51,8 @@ export const PROGRAMS = [
       { label: "Subscribers", target: 1_000, live: (s) => s.youtube?.followers },
       {
         anyOf: [
-          { label: "Qualified Shorts views, last 90 days", target: 10_000_000, value: 147_000, asOf: "2026-12-03" },
-          { label: "Qualified watch hours, last 365 days", target: 4_000, value: 16, asOf: "2026-12-03" },
+          { label: "Qualified Shorts views, last 90 days", target: 10_000_000, ...QUALIFIED_SHORTS },
+          { label: "Qualified watch hours, last 365 days", target: 4_000, ...QUALIFIED_HOURS },
         ],
       },
     ],
@@ -83,8 +100,11 @@ const ratio = (value, target) => (Number.isFinite(value) ? Math.min(value / targ
 // progress: AND-conditions take the weakest, an anyOf group takes its strongest option.
 export function evaluate(program, platforms) {
   const resolve = (c) => {
-    const current = c.live ? c.live(platforms) : c.value;
-    return { ...c, current, progress: ratio(current, c.target) };
+    const live = c.live ? c.live(platforms) : undefined;
+    const isLive = Number.isFinite(live);
+    const current = isLive ? live : c.value;
+    const asOf = isLive ? c.liveAsOf?.(platforms) : c.asOf;
+    return { ...c, current, asOf, progress: ratio(current, c.target) };
   };
   const requires = program.requires.map((r) => {
     if (!r.anyOf) return resolve(r);
