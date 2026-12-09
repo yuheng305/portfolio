@@ -20,8 +20,8 @@ export const PROGRAMS = [
       { label: "Uploads in the last 90 days", target: 3, live: (s) => s.youtube?.uploads90d },
       {
         anyOf: [
-          { label: "Qualified Shorts views, last 90 days", target: 3_000_000, value: 11_000, asOf: "2026-11-18" },
-          { label: "Qualified watch hours, last 365 days", target: 3_000, value: 3, asOf: "2026-11-18" },
+          { label: "Qualified Shorts views, last 90 days", target: 3_000_000, value: 147_000, asOf: "2026-12-03" },
+          { label: "Qualified watch hours, last 365 days", target: 3_000, value: 16, asOf: "2026-12-03" },
         ],
       },
     ],
@@ -34,8 +34,8 @@ export const PROGRAMS = [
       { label: "Subscribers", target: 1_000, live: (s) => s.youtube?.followers },
       {
         anyOf: [
-          { label: "Qualified Shorts views, last 90 days", target: 10_000_000, value: 11_000, asOf: "2026-11-18" },
-          { label: "Qualified watch hours, last 365 days", target: 4_000, value: 3, asOf: "2026-11-18" },
+          { label: "Qualified Shorts views, last 90 days", target: 10_000_000, value: 147_000, asOf: "2026-12-03" },
+          { label: "Qualified watch hours, last 365 days", target: 4_000, value: 16, asOf: "2026-12-03" },
         ],
       },
     ],
