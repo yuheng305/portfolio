@@ -8,6 +8,7 @@ import TrendChart from "../components/stats/TrendChart";
 import ShareBar from "../components/stats/ShareBar";
 import VideoTable from "../components/stats/VideoTable";
 import Monetization from "../components/stats/Monetization";
+import NotableFollowers from "../components/stats/NotableFollowers";
 import { PLATFORMS, METRICS, compact, exact, percent } from "../components/stats/platforms";
 import { Card, Tile } from "../components/stats/Card";
 
@@ -121,6 +122,8 @@ export default function ChannelStats() {
           Open a video for its numbers on every platform.
         </p>
       </Card>
+
+      <NotableFollowers />
     </Section>
   );
 }
