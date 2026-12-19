@@ -5,6 +5,7 @@ import useVideoGroups from "../hooks/useVideoGroups";
 import PlatformFilter from "../components/stats/PlatformFilter";
 import Segmented from "../components/stats/Segmented";
 import TrendChart from "../components/stats/TrendChart";
+import { BUCKETS } from "../components/stats/buckets";
 import ShareBar from "../components/stats/ShareBar";
 import VideoTable from "../components/stats/VideoTable";
 import Monetization from "../components/stats/Monetization";
@@ -18,10 +19,7 @@ const RANGES = [
   { key: "90", label: "90d" },
   { key: "all", label: "All" },
 ];
-const MODES = [
-  { key: "total", label: "Total" },
-  { key: "daily", label: "Per day" },
-];
+
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
 
 export default function ChannelStats() {
@@ -30,6 +28,11 @@ export default function ChannelStats() {
   const [metric, setMetric] = useState("views");
   const [mode, setMode] = useState("total");
   const [range, setRange] = useState("30");
+  const [bucket, setBucket] = useState("day");
+  const modes = [
+    { key: "total", label: "Total" },
+    { key: "daily", label: BUCKETS.find((b) => b.key === bucket).per },
+  ];
 
   const groups = useVideoGroups(stats);
   const available = useMemo(() => PLATFORMS.filter((p) => stats?.platforms[p.key]).map((p) => p.key), [stats]);
@@ -37,12 +40,13 @@ export default function ChannelStats() {
 
   const history = useMemo(() => {
     const all = [...(stats?.history || [])].sort((a, b) => a.date.localeCompare(b.date));
-    if (range === "all" || all.length === 0) return all;
+    // Weeks, months and quarters use the whole history: a 7- or 30-day window would cut periods short.
+    if (range === "all" || bucket !== "day" || all.length === 0) return all;
     // Keep one extra day before the window so "Per day" has a baseline for the first day.
     const last = Date.parse(all[all.length - 1].date);
     const from = last - (Number(range) - (mode === "daily" ? 0 : 1)) * 86_400_000;
     return all.filter((d) => Date.parse(d.date) >= from);
-  }, [stats, range, mode]);
+  }, [stats, range, mode, bucket]);
 
   if (!stats) {
     return (
@@ -91,12 +95,13 @@ export default function ChannelStats() {
         actions={
           <>
             <Segmented label="Metric" options={METRICS} value={metric} onChange={setMetric} />
-            <Segmented label="Mode" options={MODES} value={mode} onChange={setMode} />
-            <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
+            <Segmented label="Mode" options={modes} value={mode} onChange={setMode} />
+            <Segmented label="Group by" options={BUCKETS} value={bucket} onChange={setBucket} />
+            {bucket === "day" && <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />}
           </>
         }
       >
-        <TrendChart history={history} keys={keys} metric={metric} mode={mode} />
+        <TrendChart history={history} keys={keys} metric={metric} mode={mode} bucket={bucket} />
       </Card>
 
       {filter === "all" && available.length > 1 && (

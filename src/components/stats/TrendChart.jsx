@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { platformByKey, compact, exact, shortDate } from "./platforms";
+import { bucketPoints, periodLabel, periodTitle } from "./buckets";
 
 const HEIGHT = 240;
 const M = { top: 12, right: 76, bottom: 28, left: 44 };
@@ -56,6 +57,7 @@ export default function TrendChart({
   emptyText,
   label = "Daily trend by platform",
   strictSources = true,
+  bucket = "day",
 }) {
   const boxRef = useRef(null);
   const width = useWidth(boxRef);
@@ -87,13 +89,42 @@ export default function TrendChart({
             points.push({ date: day.date, value: change, backfill, source, at: day[key].at });
           } else points.push({ date: day.date, value: v, backfill, source });
         });
-        return { key, points };
+        const lastDate = history.length ? history[history.length - 1].date : null;
+        return { key, points: bucketPoints(points, bucket, mode, lastDate) };
       })
       .filter((s) => s.points.length > 0);
-  }, [history, keys, metric, mode, strictSources]);
+  }, [history, keys, metric, mode, strictSources, bucket]);
+  const fmtAxis = (d) => periodLabel(d, bucket, shortDate);
+  const fmtTitle = (d) => periodTitle(d, bucket, shortDate);
+  const unit = { day: "day", week: "week", month: "month", quarter: "quarter" }[bucket];
 
   const dates = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort(), [series]);
 
+  if (dates.length < 2 && bucket !== "day" && dates.length === 1) {
+    // One period so far: show its numbers instead of a one-point line.
+    const d = dates[0];
+    return (
+      <div ref={boxRef} className="rounded-lg bg-subtle px-6 py-5 text-sm">
+        <p className="mb-2 text-muted">
+          {fmtTitle(d)} · only one {unit} of history so far, the trend shows from the second {unit}.
+        </p>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          {series.map((s) => {
+            const p = s.points[0];
+            return (
+              <span key={s.key} className="flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-3" style={{ background: platformByKey[s.key].color }} />
+                <span className="text-muted">{platformByKey[s.key].label}</span>
+                <span className="font-semibold tabular-nums text-ink">
+                  {(mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value)}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   if (dates.length < 2) {
     return (
       <div ref={boxRef} className="flex h-40 items-center justify-center rounded-lg bg-subtle px-6 text-center text-sm text-muted">
@@ -178,7 +209,7 @@ export default function TrendChart({
     <div ref={boxRef} className="relative">
       <div className="mb-2 flex min-h-[5rem] flex-wrap content-start sm:min-h-[2.75rem] items-baseline gap-x-4 gap-y-1 text-xs" aria-live="polite">
         <span className="w-full text-muted sm:w-auto">
-          {shortDate(shownDate)}
+          {fmtTitle(shownDate)}
           {!hoverDate && " · latest"}
         </span>
         {series.map((s) => {
@@ -191,7 +222,15 @@ export default function TrendChart({
                 {p ? (mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value) : "–"}
               </span>
               {p?.source && <span className="text-faint">{SOURCE_LABEL[p.source] || p.source}</span>}
-              {p && mode === "daily" && partialDay(p.at) && <span className="text-faint">so far, to {vnTime(p.at)}</span>}
+              {p && bucket === "day" && mode === "daily" && partialDay(p.at) && (
+                <span className="text-faint">so far, to {vnTime(p.at)}</span>
+              )}
+              {p && bucket !== "day" && p.ongoing && <span className="text-faint">so far, to {shortDate(p.lastDay)}</span>}
+              {p && bucket !== "day" && mode === "daily" && !p.ongoing && p.days < p.totalDays && (
+                <span className="text-faint">
+                  {p.days} of {p.totalDays} days
+                </span>
+              )}
             </span>
           );
         })}
@@ -223,7 +262,7 @@ export default function TrendChart({
         {dates.map((d, i) =>
           (i % xLabelEvery === 0 && dates.length - 1 - i > xLabelEvery / 2) || i === dates.length - 1 ? (
             <text key={d} x={x(d)} y={HEIGHT - 8} textAnchor="middle" className="fill-faint text-[11px]">
-              {shortDate(d)}
+              {fmtAxis(d)}
             </text>
           ) : null
         )}
@@ -262,7 +301,7 @@ export default function TrendChart({
           fill="transparent"
           style={{ touchAction: "pan-y", cursor: "crosshair" }}
           tabIndex={0}
-          aria-label="Pick a day: drag across the chart, or use the arrow keys"
+          aria-label={`Pick a ${unit}: drag across the chart, or use the arrow keys`}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerLeave={onLeave}
