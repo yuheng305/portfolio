@@ -44,8 +44,10 @@ const median = (vs) => {
 };
 // A point counts toward the median only when its day/period is complete: today's running count
 // (last reading before 23:00) or a period still under way would drag the median down.
-const complete = (p, bucket) =>
-  bucket === "day" ? !partialDay(p.at) : !p.ongoing && !(p.days < p.totalDays);
+// Only the latest day can still be counting; an older day whose last reading came before 23:00
+// is just a day the tracker read early, not an unfinished one.
+const complete = (p, bucket, lastDate) =>
+  bucket === "day" ? !(p.date === lastDate && partialDay(p.at)) : !p.ongoing && !(p.days < p.totalDays);
 // "+35% vs median" / "−20% vs median" / "≈ median" for the readout.
 function vsMedian(v, m) {
   if (m === null || m === undefined || m <= 0) return null;
@@ -118,16 +120,17 @@ export default function TrendChart({
   const dates = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort(), [series]);
 
   // Per-day (or per-period) medians over the shown range, so a day can be read against a typical day.
+  const lastDay = history.length ? history[history.length - 1].date : null;
   const medians = useMemo(() => {
     if (mode !== "daily") return null;
-    const per = Object.fromEntries(series.map((s) => [s.key, median(s.points.filter((p) => complete(p, bucket)).map((p) => p.value))]));
+    const per = Object.fromEntries(series.map((s) => [s.key, median(s.points.filter((p) => complete(p, bucket, lastDay)).map((p) => p.value))]));
     // All platforms: median of the daily totals, over days where every line has a complete value.
     const totals = dates
       .map((d) => series.map((s) => s.points.find((p) => p.date === d)))
-      .filter((ps) => ps.every((p) => p && complete(p, bucket)))
+      .filter((ps) => ps.every((p) => p && complete(p, bucket, lastDay)))
       .map((ps) => ps.reduce((t, p) => t + p.value, 0));
     return { per, all: median(totals) };
-  }, [series, dates, mode, bucket]);
+  }, [series, dates, mode, bucket, lastDay]);
 
   if (dates.length < 2 && bucket !== "day" && dates.length === 1) {
     // One period so far: show its numbers instead of a one-point line.
@@ -246,7 +249,7 @@ export default function TrendChart({
             // "so far" belongs to the day, not to one platform: show it once, in the title line.
             const p = series.map((s) => s.points.find((pt) => pt.date === shownDate)).find(Boolean);
             if (!p) return null;
-            if (bucket === "day" && mode === "daily" && partialDay(p.at)) return ` · so far, to ${vnTime(p.at)}`;
+            if (bucket === "day" && mode === "daily" && p.date === lastDay && partialDay(p.at)) return ` · so far, to ${vnTime(p.at)}`;
             if (bucket !== "day" && p.ongoing) return ` · so far, to ${shortDate(p.lastDay)}`;
             if (bucket !== "day" && mode === "daily" && p.days < p.totalDays) return ` · ${p.days} of ${p.totalDays} days`;
             return null;
