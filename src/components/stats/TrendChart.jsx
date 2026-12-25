@@ -286,9 +286,6 @@ export default function TrendChart({
                 {medians && (
                   <>
                     <span className="w-14 shrink-0 text-right tabular-nums text-muted">{cmp ? cmp.replace(" vs median", "") : ""}</span>
-                    {med !== null && med !== undefined && (
-                      <span className="truncate tabular-nums text-faint">median {(med > 0 ? "+" : "") + exact(Math.round(med))}</span>
-                    )}
                   </>
                 )}
                 {src && <span className="truncate text-faint">{SOURCE_LABEL[src] || src}</span>}
@@ -373,9 +370,27 @@ export default function TrendChart({
         />
       </svg>
       {medians && (
-        <p className="mt-2 text-xs text-faint">
-          Dotted lines: each platform's median {unit} over the range shown. A {unit} still in progress is left out of the median.
-        </p>
+        <div className="mt-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <span className="text-muted">Median per {unit}</span>
+            {[...series.map((s) => s.key), ...(series.length > 1 ? ["all"] : [])].map((key) => {
+              const med = key === "all" ? medians.all : medians.per[key];
+              if (med === null || med === undefined) return null;
+              return (
+                <span key={key} className="flex items-center gap-1.5">
+                  {key !== "all" && (
+                    <span className="inline-block w-3 border-t-2 border-dotted" style={{ borderColor: platformByKey[key].color }} />
+                  )}
+                  <span className="text-muted">{key === "all" ? "All" : platformByKey[key].label}</span>
+                  <span className="font-semibold tabular-nums text-ink">{(med > 0 ? "+" : "") + exact(Math.round(med))}</span>
+                </span>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-faint">
+            Dotted lines mark each platform's median {unit} over the range shown; ▲/▼ above compares the picked {unit} with it. A {unit} still in progress is left out.
+          </p>
+        </div>
       )}
       {hasBackfill && backfillNote && <p className="mt-2 text-xs text-faint">{backfillNote}</p>}
     </div>
