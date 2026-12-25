@@ -24,6 +24,7 @@ const ROUTE_NAV = [
   { label: "About", icon: faUser, to: PATHS.about },
   { label: "Study Process", icon: faPenToSquare, to: PATHS.study },
   { label: "Places", icon: faMapLocationDot, to: PATHS.places },
+  { label: "Cubing Journey", icon: faCube, to: PATHS.cubing },
   { label: "Channel Stats", icon: faChartLine, to: PATHS.channel },
 ];
 

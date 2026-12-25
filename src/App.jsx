@@ -13,6 +13,7 @@ import { PATHS, STUDY_PAGES } from "./routes";
 const Places = lazy(() => import("./pages/Places"));
 const ChannelStats = lazy(() => import("./pages/ChannelStats"));
 const VideoDetail = lazy(() => import("./pages/VideoDetail"));
+const Cubing = lazy(() => import("./pages/Cubing"));
 
 export default function App() {
   return (
@@ -44,6 +45,16 @@ export default function App() {
               <PageContent>
                 <Suspense fallback={<p className="text-muted">Loading…</p>}>
                   <ChannelStats />
+                </Suspense>
+              </PageContent>
+            }
+          />
+          <Route
+            path={PATHS.cubing}
+            element={
+              <PageContent>
+                <Suspense fallback={<p className="text-muted">Loading…</p>}>
+                  <Cubing />
                 </Suspense>
               </PageContent>
             }

@@ -20,6 +20,7 @@ export const PATHS = {
   about: "/about",
   places: "/places",
   channel: "/channel",
+  cubing: "/cubing",
   study: "/studyprocess",
 };
 
