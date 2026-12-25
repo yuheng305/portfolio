@@ -36,6 +36,23 @@ const vnTime = (iso) =>
   new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 // A day whose last reading came before 23:00 (Vietnam) is still counting: today, mostly.
 const partialDay = (iso) => Boolean(iso) && Number(vnTime(iso).slice(0, 2)) < 23;
+const median = (vs) => {
+  if (!vs.length) return null;
+  const a = [...vs].sort((p, q) => p - q);
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+};
+// A point counts toward the median only when its day/period is complete: today's running count
+// (last reading before 23:00) or a period still under way would drag the median down.
+const complete = (p, bucket) =>
+  bucket === "day" ? !partialDay(p.at) : !p.ongoing && !(p.days < p.totalDays);
+// "+35% vs median" / "−20% vs median" / "≈ median" for the readout.
+function vsMedian(v, m) {
+  if (m === null || m === undefined || m <= 0) return null;
+  const r = v / m - 1;
+  if (Math.abs(r) < 0.05) return "≈ median";
+  return `${r > 0 ? "▲ +" : "▼ −"}${Math.round(Math.abs(r) * 100)}% vs median`;
+}
 const CHANNEL_NOTE = (
   <>
     Dashed: daily figures from each platform's own analytics (TikTok Studio, YouTube Studio, Meta Business Suite), added
@@ -99,6 +116,18 @@ export default function TrendChart({
   const unit = { day: "day", week: "week", month: "month", quarter: "quarter" }[bucket];
 
   const dates = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort(), [series]);
+
+  // Per-day (or per-period) medians over the shown range, so a day can be read against a typical day.
+  const medians = useMemo(() => {
+    if (mode !== "daily") return null;
+    const per = Object.fromEntries(series.map((s) => [s.key, median(s.points.filter((p) => complete(p, bucket)).map((p) => p.value))]));
+    // All platforms: median of the daily totals, over days where every line has a complete value.
+    const totals = dates
+      .map((d) => series.map((s) => s.points.find((p) => p.date === d)))
+      .filter((ps) => ps.every((p) => p && complete(p, bucket)))
+      .map((ps) => ps.reduce((t, p) => t + p.value, 0));
+    return { per, all: median(totals) };
+  }, [series, dates, mode, bucket]);
 
   if (dates.length < 2 && bucket !== "day" && dates.length === 1) {
     // One period so far: show its numbers instead of a one-point line.
@@ -226,6 +255,12 @@ export default function TrendChart({
                 <span className="text-faint">so far, to {vnTime(p.at)}</span>
               )}
               {p && bucket !== "day" && p.ongoing && <span className="text-faint">so far, to {shortDate(p.lastDay)}</span>}
+              {p && medians?.per[s.key] !== null && medians?.per[s.key] !== undefined && (
+                <span className="text-faint">
+                  median {(medians.per[s.key] > 0 ? "+" : "") + exact(Math.round(medians.per[s.key]))}
+                  {vsMedian(p.value, medians.per[s.key]) && <span className="text-muted"> · {vsMedian(p.value, medians.per[s.key])}</span>}
+                </span>
+              )}
               {p && bucket !== "day" && mode === "daily" && !p.ongoing && p.days < p.totalDays && (
                 <span className="text-faint">
                   {p.days} of {p.totalDays} days
@@ -246,6 +281,12 @@ export default function TrendChart({
                 <span className="font-semibold tabular-nums text-ink">
                   {(mode === "daily" && total > 0 ? "+" : "") + exact(total)}
                 </span>
+                {medians?.all !== null && medians?.all !== undefined && (
+                  <span className="text-faint">
+                    median {(medians.all > 0 ? "+" : "") + exact(Math.round(medians.all))}
+                    {vsMedian(total, medians.all) && <span className="text-muted"> · {vsMedian(total, medians.all)}</span>}
+                  </span>
+                )}
               </span>
             );
           })()}
@@ -266,6 +307,23 @@ export default function TrendChart({
             </text>
           ) : null
         )}
+        {medians &&
+          series.map((s) =>
+            medians.per[s.key] === null ? null : (
+              <line
+                key={`m-${s.key}`}
+                x1={M.left}
+                x2={M.left + innerW}
+                y1={y(medians.per[s.key])}
+                y2={y(medians.per[s.key])}
+                stroke={platformByKey[s.key].color}
+                strokeOpacity="0.55"
+                strokeWidth="1.5"
+                strokeDasharray="1 4"
+                strokeLinecap="round"
+              />
+            )
+          )}
         {series.map((s) => {
           const toPoints = (pts) => pts.map((p) => `${x(p.date)},${y(p.value)}`).join(" ");
           const live = s.points.filter((p) => !p.backfill);
@@ -308,6 +366,11 @@ export default function TrendChart({
           onKeyDown={onKey}
         />
       </svg>
+      {medians && (
+        <p className="mt-2 text-xs text-faint">
+          Dotted lines: each platform's median {unit} over the range shown. A {unit} still in progress is left out of the median.
+        </p>
+      )}
       {hasBackfill && backfillNote && <p className="mt-2 text-xs text-faint">{backfillNote}</p>}
     </div>
   );
