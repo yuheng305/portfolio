@@ -236,60 +236,63 @@ export default function TrendChart({
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="mb-2 flex min-h-[5rem] flex-wrap content-start sm:min-h-[2.75rem] items-baseline gap-x-4 gap-y-1 text-xs" aria-live="polite">
-        <span className="w-full text-muted sm:w-auto">
+      {/* Readout: a fixed grid (one row per platform + All, every row always present, no wrapping),
+          so its height never changes while the pointer moves and the chart below stays put. */}
+      <div className="mb-2 text-xs" aria-live="polite">
+        <p className="h-5 truncate text-muted">
           {fmtTitle(shownDate)}
           {!hoverDate && " · latest"}
-        </span>
-        {series.map((s) => {
-          const p = s.points.find((pt) => pt.date === shownDate);
-          return (
-            <span key={s.key} className="flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-3" style={{ background: platformByKey[s.key].color }} />
-              <span className="text-muted">{platformByKey[s.key].label}</span>
-              <span className="font-semibold tabular-nums text-ink">
-                {p ? (mode === "daily" && p.value > 0 ? "+" : "") + exact(p.value) : "–"}
-              </span>
-              {p?.source && <span className="text-faint">{SOURCE_LABEL[p.source] || p.source}</span>}
-              {p && bucket === "day" && mode === "daily" && partialDay(p.at) && (
-                <span className="text-faint">so far, to {vnTime(p.at)}</span>
-              )}
-              {p && bucket !== "day" && p.ongoing && <span className="text-faint">so far, to {shortDate(p.lastDay)}</span>}
-              {p && medians?.per[s.key] !== null && medians?.per[s.key] !== undefined && (
-                <span className="text-faint">
-                  median {(medians.per[s.key] > 0 ? "+" : "") + exact(Math.round(medians.per[s.key]))}
-                  {vsMedian(p.value, medians.per[s.key]) && <span className="text-muted"> · {vsMedian(p.value, medians.per[s.key])}</span>}
-                </span>
-              )}
-              {p && bucket !== "day" && mode === "daily" && !p.ongoing && p.days < p.totalDays && (
-                <span className="text-faint">
-                  {p.days} of {p.totalDays} days
-                </span>
-              )}
-            </span>
-          );
-        })}
-        {series.length > 1 &&
-          (() => {
-            // All platforms together for the shown day; only when every line has a value that day.
-            const vals = series.map((s) => s.points.find((pt) => pt.date === shownDate)?.value);
-            if (vals.some((v) => v === undefined)) return null;
-            const total = vals.reduce((a, b) => a + b, 0);
-            return (
-              <span className="flex items-center gap-1.5 sm:ml-auto">
-                <span className="text-muted">All</span>
-                <span className="font-semibold tabular-nums text-ink">
-                  {(mode === "daily" && total > 0 ? "+" : "") + exact(total)}
-                </span>
-                {medians?.all !== null && medians?.all !== undefined && (
-                  <span className="text-faint">
-                    median {(medians.all > 0 ? "+" : "") + exact(Math.round(medians.all))}
-                    {vsMedian(total, medians.all) && <span className="text-muted"> · {vsMedian(total, medians.all)}</span>}
-                  </span>
-                )}
-              </span>
-            );
+          {(() => {
+            // "so far" belongs to the day, not to one platform: show it once, in the title line.
+            const p = series.map((s) => s.points.find((pt) => pt.date === shownDate)).find(Boolean);
+            if (!p) return null;
+            if (bucket === "day" && mode === "daily" && partialDay(p.at)) return ` · so far, to ${vnTime(p.at)}`;
+            if (bucket !== "day" && p.ongoing) return ` · so far, to ${shortDate(p.lastDay)}`;
+            if (bucket !== "day" && mode === "daily" && p.days < p.totalDays) return ` · ${p.days} of ${p.totalDays} days`;
+            return null;
           })()}
+          {medians && <span className="text-faint"> · vs the median {unit}</span>}
+        </p>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {[...series.map((s) => s.key), ...(series.length > 1 ? ["all"] : [])].map((key) => {
+            let value;
+            let src;
+            let med;
+            if (key === "all") {
+              const vals = series.map((s) => s.points.find((pt) => pt.date === shownDate)?.value);
+              value = vals.some((v) => v === undefined) ? undefined : vals.reduce((t, v) => t + v, 0);
+              med = medians?.all;
+            } else {
+              const p = series.find((s) => s.key === key).points.find((pt) => pt.date === shownDate);
+              value = p?.value;
+              src = p?.source;
+              med = medians?.per[key];
+            }
+            const cmp = value !== undefined && med !== null && med !== undefined ? vsMedian(value, med) : null;
+            return (
+              <div key={key} className="flex h-5 items-center gap-1.5 overflow-hidden whitespace-nowrap">
+                {key === "all" ? (
+                  <span className="inline-block w-3" />
+                ) : (
+                  <span className="inline-block h-0.5 w-3 shrink-0" style={{ background: platformByKey[key].color }} />
+                )}
+                <span className="w-16 shrink-0 text-muted">{key === "all" ? "All" : platformByKey[key].label}</span>
+                <span className="w-16 shrink-0 text-right font-semibold tabular-nums text-ink">
+                  {value === undefined ? "–" : (mode === "daily" && value > 0 ? "+" : "") + exact(value)}
+                </span>
+                {medians && (
+                  <>
+                    <span className="w-14 shrink-0 text-right tabular-nums text-muted">{cmp ? cmp.replace(" vs median", "") : ""}</span>
+                    {med !== null && med !== undefined && (
+                      <span className="truncate tabular-nums text-faint">median {(med > 0 ? "+" : "") + exact(Math.round(med))}</span>
+                    )}
+                  </>
+                )}
+                {src && <span className="truncate text-faint">{SOURCE_LABEL[src] || src}</span>}
+              </div>
+            );
+          })}
+        </div>
       </div>
       <svg width={width} height={HEIGHT} role="img" aria-label={label} className="block">
         {ticks.map((t) => (
