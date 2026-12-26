@@ -10,7 +10,7 @@ import {
   EVENTS,
   EVENT_ORDER,
   relays,
-  ONCAM_CUTOFF,
+  ONCAM_LIMIT,
   homeBests,
   VIDEO_GROUPS,
 } from "../data/cubing";
@@ -222,7 +222,7 @@ function OnCam() {
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-3">
         <Tile label="Best" value={result(solves[0])} />
-        <Tile label={`Solves ≤ ${ONCAM_CUTOFF.toFixed(2)}`} value={solves.length} hint={counted.length < solves.length ? `${solves.length - counted.length} with +2` : undefined} />
+        <Tile label={`Mean of top ${solves.length}`} value={secs(solves.reduce((t, s) => t + s.result, 0) / solves.length)} hint={counted.length < solves.length ? `${solves.length - counted.length} with +2` : undefined} />
         <Tile label="Sub-8" value={solves.filter((s) => s.result < 8).length} />
       </div>
       {source === "clips" ? (
@@ -322,8 +322,8 @@ export default function Cubing() {
         <Relay />
       </Section>
 
-      <Section title={`On-cam 3x3 solves ≤ ${ONCAM_CUTOFF.toFixed(2)}`}>
-        <p className="text-body">Every unofficial single at or under {ONCAM_CUTOFF.toFixed(2)} from filmed home sessions, timed with csTimer. The list grows with each session.</p>
+      <Section title={`Top ${ONCAM_LIMIT} on-cam 3x3 solves`}>
+        <p className="text-body">The fastest unofficial singles from filmed home sessions, timed with csTimer. The list grows with each session.</p>
         <OnCam />
       </Section>
 

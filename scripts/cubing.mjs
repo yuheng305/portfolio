@@ -6,17 +6,21 @@
 //   node scripts/cubing.mjs add <clip.mp4> <time> [--date YYYY-MM-DD] [--plus2] [--start 2.5]
 //   node scripts/cubing.mjs remove <id>
 //   node scripts/cubing.mjs list
+//   node scripts/cubing.mjs publish                    (re-upload the local manifest)
 //   node scripts/cubing.mjs sync <manifest_src.json>   (bulk upload, skips clips already there)
 //
 // <time> is the timer reading; with --plus2 the counted result is time + 2.
 // Clips are re-encoded to 720p before upload. Needs BLOB_READ_WRITE_TOKEN in .env.
 import { put, list, del } from "@vercel/blob";
 import { execFileSync } from "node:child_process";
-import { readFileSync, existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir, homedir } from "node:os";
 import { join, basename } from "node:path";
 
 const MANIFEST = "oncam/manifest.json";
+// The Blob CDN caches the manifest for 60 s, so a read right after a write is stale. The local
+// mirror is the source of truth; the remote copy is only read when there is no mirror.
+const LOCAL = join(homedir(), "Movies/rubik-clips/web/manifest.json");
 
 function loadEnv() {
   const p = new URL("../.env", import.meta.url);
@@ -33,6 +37,7 @@ if (!process.env.BLOB_READ_WRITE_TOKEN) {
 }
 
 async function readManifest() {
+  if (existsSync(LOCAL)) return JSON.parse(readFileSync(LOCAL, "utf8"));
   const { blobs } = await list({ prefix: MANIFEST });
   const hit = blobs.find((b) => b.pathname === MANIFEST);
   if (!hit) return { updated: null, solves: [] };
@@ -42,6 +47,7 @@ async function readManifest() {
 async function writeManifest(m) {
   m.solves.sort((a, b) => a.result - b.result || a.date.localeCompare(b.date));
   m.updated = new Date().toISOString();
+  writeFileSync(LOCAL, JSON.stringify(m, null, 1));
   const r = await put(MANIFEST, JSON.stringify(m, null, 1), {
     access: "public",
     contentType: "application/json",
@@ -103,6 +109,8 @@ if (cmd === "add") {
   await writeManifest(m);
   await del(s.url);
   console.log(`removed ${id}`);
+} else if (cmd === "publish") {
+  await writeManifest(await readManifest());
 } else if (cmd === "list") {
   const m = await readManifest();
   m.solves.forEach((s, i) => console.log(`${String(i + 1).padStart(2)}  ${s.result.toFixed(2)}${s.penalty ? "+" : " "}  ${s.date}  ${s.id}`));

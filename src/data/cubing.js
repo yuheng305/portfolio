@@ -60,10 +60,10 @@ export const relays = [
   },
 ];
 
-// On-cam 3x3 singles from home sessions: every solve at or under ONCAM_CUTOFF. Each solve is its
+// On-cam 3x3 singles from home sessions: the page shows the fastest ONCAM_LIMIT. Each solve is its
 // own clip in the Vercel Blob store "cubing-clips", listed in oncam/manifest.json. Add or remove
 // solves with `node scripts/cubing.mjs add|remove` — no rebuild or YouTube upload needed.
-export const ONCAM_CUTOFF = 8.9;
+export const ONCAM_LIMIT = 70;
 export const ONCAM_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/manifest.json";
 
 // Fallback if the manifest can't be fetched: the 30-solve YouTube compilation of 24 Dec 2026.
