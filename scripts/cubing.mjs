@@ -3,7 +3,7 @@
 // Vercel Blob store "cubing-clips"; the page reads oncam/manifest.json, so adding or
 // removing a solve needs no rebuild and no YouTube upload.
 //
-//   node scripts/cubing.mjs add <clip.mp4> <time> [--date YYYY-MM-DD] [--plus2] [--start 2.5]
+//   node scripts/cubing.mjs add <clip.mp4> <time> [--date YYYY-MM-DD] [--plus2] [--start 0]
 //   node scripts/cubing.mjs remove <id>
 //   node scripts/cubing.mjs list
 //   node scripts/cubing.mjs publish                    (re-upload the local manifest)
@@ -97,7 +97,7 @@ if (cmd === "add") {
   let id = `${date.replaceAll("-", "")}-${Number(time).toFixed(2)}`;
   for (let n = 2; m.solves.some((s) => s.id === id); n++) id = `${date.replaceAll("-", "")}-${Number(time).toFixed(2)}-${n}`;
   const url = await upload(id, encode(clip));
-  m.solves.push(entry({ id, time: Number(time), plus2, date, start: Number(flag("--start", 2.5)), url }));
+  m.solves.push(entry({ id, time: Number(time), plus2, date, start: Number(flag("--start", 0)), url }));
   await writeManifest(m);
   console.log(`added ${id}`);
 } else if (cmd === "remove") {
