@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { WCA_ID, VIDEO_GROUPS, VIDEO_INCLUDE, VIDEO_EXCLUDE, fallbackVideos } from "../data/cubing";
+import { WCA_ID, VIDEO_GROUPS, VIDEO_INCLUDE, VIDEO_EXCLUDE, fallbackVideos, ONCAM_CUTOFF, ONCAM_MANIFEST, onCamSolves } from "../data/cubing";
 
 const WCA_API = "https://www.worldcubeassociation.org/api/v0/persons";
 
@@ -54,4 +54,23 @@ export function useCubingVideos() {
     return () => controller.abort();
   }, []);
   return videos;
+}
+
+// On-cam solves from the Blob manifest ({ solves: [{ id, time, penalty, result, date, start, url }] }),
+// sorted by counted result and cut at ONCAM_CUTOFF. Falls back to the YouTube compilation list.
+// null while loading.
+export function useOnCam() {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const done = (solves, source) => setData({ source, solves: solves.filter((s) => s.result <= ONCAM_CUTOFF + 1e-9).sort((a, b) => a.result - b.result) });
+    fetch(ONCAM_MANIFEST, { signal: controller.signal, cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`))))
+      .then((m) => (m.solves?.length ? done(m.solves, "clips") : Promise.reject(new Error("empty manifest"))))
+      .catch((e) => {
+        if (e.name !== "AbortError") done(onCamSolves, "youtube");
+      });
+    return () => controller.abort();
+  }, []);
+  return data;
 }

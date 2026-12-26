@@ -60,10 +60,15 @@ export const relays = [
   },
 ];
 
-// Best on-cam 3x3 singles from home sessions. Add new solves as videos go up; the page shows
-// the fastest `ONCAM_LIMIT`. `video` is a YouTube id, `at` the second the solve starts.
-export const ONCAM_LIMIT = 30;
-export const onCamCompilation = "I42_njljDo4"; // the latest "best solves" compilation
+// On-cam 3x3 singles from home sessions: every solve at or under ONCAM_CUTOFF. Each solve is its
+// own clip in the Vercel Blob store "cubing-clips", listed in oncam/manifest.json. Add or remove
+// solves with `node scripts/cubing.mjs add|remove` — no rebuild or YouTube upload needed.
+export const ONCAM_CUTOFF = 8.9;
+export const ONCAM_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/manifest.json";
+
+// Fallback if the manifest can't be fetched: the 30-solve YouTube compilation of 24 Dec 2026.
+// `at` is the second each solve starts in it.
+export const onCamCompilation = "I42_njljDo4";
 const C = onCamCompilation;
 export const onCamSolves = [
   { time: 6.97, date: "2026-12-23", at: 372.3 },
@@ -96,7 +101,7 @@ export const onCamSolves = [
   { time: 8.87, date: "2026-12-23", at: 28.8 },
   { time: 8.88, date: "2026-12-24", at: 15.4 },
   { time: 8.90, date: "2026-12-23", at: 2.0 },
-].map((s) => ({ video: C, ...s }));
+].map((s) => ({ video: C, result: s.time, penalty: null, ...s }));
 
 // Home personal bests worth a card (unofficial).
 export const homeBests = [

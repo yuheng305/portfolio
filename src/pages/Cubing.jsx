@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import Section from "../components/ui/Section";
 import { Tile } from "../components/stats/Card";
 import YouTubePlayer from "../components/cubing/YouTubePlayer";
-import { useWca, useCubingVideos } from "../hooks/useCubing";
+import { useWca, useCubingVideos, useOnCam } from "../hooks/useCubing";
 import {
   WCA_URL,
   YOUTUBE_CHANNEL,
@@ -10,9 +10,7 @@ import {
   EVENTS,
   EVENT_ORDER,
   relays,
-  onCamSolves,
-  onCamCompilation,
-  ONCAM_LIMIT,
+  ONCAM_CUTOFF,
   homeBests,
   VIDEO_GROUPS,
 } from "../data/cubing";
@@ -189,41 +187,64 @@ function Relay() {
   );
 }
 
+// A solve's counted result, "+" marking a +2 penalty (the clip shows the raw timer reading).
+const result = (s) => `${secs(s.result)}${s.penalty ? "+" : ""}`;
+
+function ClipPlayer({ solve, autoPlay }) {
+  return (
+    <div className="space-y-2">
+      <video
+        key={solve.id}
+        src={`${solve.url}#t=${solve.start ?? 0}`}
+        controls
+        playsInline
+        preload="metadata"
+        autoPlay={autoPlay}
+        className="aspect-video w-full rounded-xl bg-black"
+      />
+      <p className="text-sm text-muted">
+        <span className="font-semibold text-ink tabular-nums">{result(solve)}</span>
+        {solve.penalty && <span> · timer {secs(solve.time)}, +2</span>} · {fmtDate(solve.date)}
+      </p>
+    </div>
+  );
+}
+
 function OnCam() {
-  const solves = [...onCamSolves].sort((a, b) => a.time - b.time).slice(0, ONCAM_LIMIT);
-  const [picked, setPicked] = useState(null);
-  const avg = solves.reduce((t, s) => t + s.time, 0) / solves.length;
-  const current = picked === null ? null : solves[picked];
-  const playerId = current?.video || onCamCompilation;
+  const data = useOnCam();
+  const [picked, setPicked] = useState(0);
+  const [played, setPlayed] = useState(false);
+  if (!data) return <p className="text-muted">Loading solves…</p>;
+  const { solves, source } = data;
+  const counted = solves.filter((s) => !s.penalty);
+  const current = solves[picked] || solves[0];
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-3">
-        <Tile label="Best" value={secs(solves[0].time)} />
-        <Tile label={`Mean of top ${solves.length}`} value={secs(avg)} />
-        <Tile label="Sub-8" value={solves.filter((s) => s.time < 8).length} />
+        <Tile label="Best" value={result(solves[0])} />
+        <Tile label={`Solves ≤ ${ONCAM_CUTOFF.toFixed(2)}`} value={solves.length} hint={counted.length < solves.length ? `${solves.length - counted.length} with +2` : undefined} />
+        <Tile label="Sub-8" value={solves.filter((s) => s.result < 8).length} />
       </div>
-      {playerId && (
-        <YouTubePlayer
-          key={picked ?? "all"}
-          id={playerId}
-          start={current?.at || 0}
-          autoPlay={current !== null}
-          title={current ? `${secs(current.time)} 3x3 solve` : `Top ${solves.length} on-cam 3x3 solves`}
-        />
+      {source === "clips" ? (
+        <ClipPlayer solve={current} autoPlay={played} />
+      ) : (
+        <YouTubePlayer key={picked} id={current.video} start={current.at || 0} autoPlay={played} title={`${result(current)} 3x3 solve`} />
       )}
-      {playerId && <p className="text-sm text-muted">Tap a time to jump to that solve.</p>}
+      <p className="text-sm text-muted">Tap a time to play that solve.</p>
       <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
         {solves.map((s, i) => (
-          <li key={`${s.time}-${i}`}>
+          <li key={s.id || `${s.time}-${i}`}>
             <button
               type="button"
-              disabled={!s.video}
-              onClick={() => setPicked(i)}
+              onClick={() => {
+                setPicked(i);
+                setPlayed(true);
+              }}
               title={fmtDate(s.date)}
-              className={`w-full rounded-lg border px-2 py-2 text-left transition ${picked === i ? "border-accent bg-accent-soft" : "border-line bg-card"} ${s.video ? "hover:border-accent" : "cursor-default"}`}
+              className={`w-full rounded-lg border px-2 py-2 text-left transition hover:border-accent ${picked === i ? "border-accent bg-accent-soft" : "border-line bg-card"}`}
             >
               <span className={`block text-[11px] font-semibold ${i === 0 ? "text-amber-500" : "text-faint"}`}>#{i + 1}</span>
-              <span className="block text-lg font-bold tabular-nums text-ink">{secs(s.time)}</span>
+              <span className="block text-lg font-bold tabular-nums text-ink">{result(s)}</span>
             </button>
           </li>
         ))}
@@ -301,8 +322,8 @@ export default function Cubing() {
         <Relay />
       </Section>
 
-      <Section title={`Top ${ONCAM_LIMIT} on-cam 3x3 solves`}>
-        <p className="text-body">Unofficial singles from home sessions, timed with csTimer. The list grows as new sessions go up.</p>
+      <Section title={`On-cam 3x3 solves ≤ ${ONCAM_CUTOFF.toFixed(2)}`}>
+        <p className="text-body">Every unofficial single at or under {ONCAM_CUTOFF.toFixed(2)} from filmed home sessions, timed with csTimer. The list grows with each session.</p>
         <OnCam />
       </Section>
 
