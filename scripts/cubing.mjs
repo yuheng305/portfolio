@@ -6,6 +6,7 @@
 //   node scripts/cubing.mjs add <clip.mp4> <time> [--date YYYY-MM-DD] [--plus2] [--start 0]
 //   node scripts/cubing.mjs remove <id>
 //   node scripts/cubing.mjs list
+//   node scripts/cubing.mjs prune [100]               (keep the fastest N, delete the rest)
 //   node scripts/cubing.mjs publish                    (re-upload the local manifest)
 //   node scripts/cubing.mjs sync <manifest_src.json>   (bulk upload, skips clips already there)
 //
@@ -109,6 +110,18 @@ if (cmd === "add") {
   await writeManifest(m);
   await del(s.url);
   console.log(`removed ${id}`);
+} else if (cmd === "prune") {
+  // Keep the fastest N (default 100); slower solves are deleted from the store.
+  const keep = Number(args[0] || 100);
+  const m = await readManifest();
+  m.solves.sort((a, b) => a.result - b.result || a.date.localeCompare(b.date));
+  const out = m.solves.slice(keep);
+  m.solves = m.solves.slice(0, keep);
+  await writeManifest(m);
+  for (const s of out) {
+    await del(s.url);
+    console.log(`popped ${s.id} (${s.result.toFixed(2)})`);
+  }
 } else if (cmd === "publish") {
   await writeManifest(await readManifest());
 } else if (cmd === "list") {
