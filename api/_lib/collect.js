@@ -72,6 +72,8 @@ export async function saveSnapshot({ platforms, updatedAt }) {
     // YouTube views are a per-video sum from 3 Dec 2026; the lagging channel counter rides along.
     if (p.channelViews !== undefined) Object.assign(today[name], { channelViews: p.channelViews, basis: "videos" });
     if (p.qualified) today[name].qualified = p.qualified;
+    // Facebook views include photo/status posts once post insights are readable.
+    if (p.postViewsAvailable) Object.assign(today[name], { videoViews: p.videoViews, postViews: p.postViews, basis: "videos+posts" });
     videos[name] = {
       ...Object.fromEntries((p.items || []).map((v) => [v.id, [v.views, v.likes ?? null, v.comments ?? null, v.shares ?? null]])),
       at: updatedAt,
