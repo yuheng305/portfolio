@@ -66,6 +66,9 @@ export const relays = [
 export const ONCAM_LIMIT = 100;
 export const ONCAM_TARGET = 8.5;
 export const ONCAM_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/manifest.json";
+// On-cam 5x5 singles: only the fastest ONCAM_555_LIMIT are kept (scripts/cubing.mjs --event 555).
+export const ONCAM_555_LIMIT = 10;
+export const ONCAM_555_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/555/manifest.json";
 
 // Fallback if the manifest can't be fetched: the 30-solve YouTube compilation of 24 Dec 2026.
 // `at` is the second each solve starts in it.

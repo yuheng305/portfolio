@@ -12,6 +12,8 @@ import {
   relays,
   ONCAM_LIMIT,
   ONCAM_TARGET,
+  ONCAM_555_LIMIT,
+  ONCAM_555_MANIFEST,
   homeBests,
   VIDEO_GROUPS,
 } from "../data/cubing";
@@ -211,26 +213,30 @@ function ClipPlayer({ solve, autoPlay }) {
   );
 }
 
-function OnCam() {
-  const data = useOnCam();
+const NO_FALLBACK = [];
+
+// `extraTiles` gets the solves and returns event-specific tiles (3x3: sub-8 and the 8.50 goal).
+function OnCam({ manifest, limit, fallback, event = "3x3", extraTiles }) {
+  const data = useOnCam(manifest, limit, fallback);
   const [picked, setPicked] = useState(0);
   const [played, setPlayed] = useState(false);
   if (!data) return <p className="text-muted">Loading solves…</p>;
   const { solves, source } = data;
+  if (!solves.length) return <p className="text-muted">No solves yet.</p>;
   const counted = solves.filter((s) => !s.penalty);
   const current = solves[picked] || solves[0];
+  const extra = extraTiles ? extraTiles(solves) : null;
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${extra ? "sm:grid-cols-4" : ""}`}>
         <Tile label="Best" value={result(solves[0])} />
         <Tile label={`Mean of top ${solves.length}`} value={secs(solves.reduce((t, s) => t + s.result, 0) / solves.length)} hint={counted.length < solves.length ? `${solves.length - counted.length} with +2` : undefined} />
-        <Tile label="Sub-8" value={solves.filter((s) => s.result < 8).length} />
-        <Tile label={`Goal: ${ONCAM_LIMIT} at ≤ ${ONCAM_TARGET.toFixed(2)}`} value={`${solves.filter((s) => s.result <= ONCAM_TARGET + 1e-9).length} / ${ONCAM_LIMIT}`} />
+        {extra}
       </div>
       {source === "clips" ? (
         <ClipPlayer solve={current} autoPlay={played} />
       ) : (
-        <YouTubePlayer key={picked} id={current.video} start={current.at || 0} autoPlay={played} title={`${result(current)} 3x3 solve`} />
+        <YouTubePlayer key={picked} id={current.video} start={current.at || 0} autoPlay={played} title={`${result(current)} ${event} solve`} />
       )}
       <p className="text-sm text-muted">Tap a time to play that solve.</p>
       <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
@@ -326,7 +332,19 @@ export default function Cubing() {
 
       <Section title={`Top ${ONCAM_LIMIT} on-cam 3x3 solves`}>
         <p className="text-body">The fastest unofficial singles from filmed home sessions, timed with csTimer. Faster solves push the slowest out — the goal is all {ONCAM_LIMIT} at or under {ONCAM_TARGET.toFixed(2)}.</p>
-        <OnCam />
+        <OnCam
+          extraTiles={(solves) => (
+            <>
+              <Tile label="Sub-8" value={solves.filter((s) => s.result < 8).length} />
+              <Tile label={`Goal: ${ONCAM_LIMIT} at ≤ ${ONCAM_TARGET.toFixed(2)}`} value={`${solves.filter((s) => s.result <= ONCAM_TARGET + 1e-9).length} / ${ONCAM_LIMIT}`} />
+            </>
+          )}
+        />
+      </Section>
+
+      <Section title={`Top ${ONCAM_555_LIMIT} on-cam 5x5 solves`}>
+        <p className="text-body">The fastest unofficial 5x5 singles from filmed home sessions. Only the best {ONCAM_555_LIMIT} stay — a faster solve pushes the slowest out.</p>
+        <OnCam manifest={ONCAM_555_MANIFEST} limit={ONCAM_555_LIMIT} fallback={NO_FALLBACK} event="5x5" />
       </Section>
 
       <Section title="Home bests">

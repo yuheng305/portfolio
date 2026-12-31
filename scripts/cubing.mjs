@@ -10,6 +10,9 @@
 //   node scripts/cubing.mjs publish                    (re-upload the local manifest)
 //   node scripts/cubing.mjs sync <manifest_src.json>   (bulk upload, skips clips already there)
 //
+// Add --event 555 (any WCA event id) to manage another event's list, kept apart from 3x3:
+// oncam/555/manifest.json and oncam/555/<id>.mp4. 3x3 keeps the original oncam/ paths.
+//
 // <time> is the timer reading; with --plus2 the counted result is time + 2.
 // Clips are re-encoded to 720p before upload. Needs BLOB_READ_WRITE_TOKEN in .env.
 import { put, list, del } from "@vercel/blob";
@@ -18,10 +21,15 @@ import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join, basename } from "node:path";
 
-const MANIFEST = "oncam/manifest.json";
+const EVENT = (() => {
+  const i = process.argv.indexOf("--event");
+  return i < 0 ? "333" : process.argv[i + 1];
+})();
+const DIR = EVENT === "333" ? "oncam" : `oncam/${EVENT}`;
+const MANIFEST = `${DIR}/manifest.json`;
 // The Blob CDN caches the manifest for 60 s, so a read right after a write is stale. The local
 // mirror is the source of truth; the remote copy is only read when there is no mirror.
-const LOCAL = join(homedir(), "Movies/rubik-clips/web/manifest.json");
+const LOCAL = join(homedir(), `Movies/rubik-clips/web/manifest${EVENT === "333" ? "" : `-${EVENT}`}.json`);
 
 function loadEnv() {
   const p = new URL("../.env", import.meta.url);
@@ -68,7 +76,7 @@ function encode(src) {
 }
 
 async function upload(id, file) {
-  const r = await put(`oncam/${id}.mp4`, readFileSync(file), {
+  const r = await put(`${DIR}/${id}.mp4`, readFileSync(file), {
     access: "public",
     contentType: "video/mp4",
     addRandomSuffix: false,

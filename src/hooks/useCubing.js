@@ -57,20 +57,20 @@ export function useCubingVideos() {
 }
 
 // On-cam solves from the Blob manifest ({ solves: [{ id, time, penalty, result, date, start, url }] }),
-// sorted by counted result, fastest ONCAM_LIMIT. Falls back to the YouTube compilation list.
-// null while loading.
-export function useOnCam() {
+// sorted by counted result, fastest `limit`. Falls back to `fallback` (3x3: the YouTube compilation
+// list; other events: none, so the section can hide). null while loading.
+export function useOnCam(manifest = ONCAM_MANIFEST, limit = ONCAM_LIMIT, fallback = onCamSolves) {
   const [data, setData] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    const done = (solves, source) => setData({ source, solves: [...solves].sort((a, b) => a.result - b.result).slice(0, ONCAM_LIMIT) });
-    fetch(ONCAM_MANIFEST, { signal: controller.signal, cache: "no-cache" })
+    const done = (solves, source) => setData({ source, solves: [...solves].sort((a, b) => a.result - b.result).slice(0, limit) });
+    fetch(manifest, { signal: controller.signal, cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`))))
       .then((m) => (m.solves?.length ? done(m.solves, "clips") : Promise.reject(new Error("empty manifest"))))
       .catch((e) => {
-        if (e.name !== "AbortError") done(onCamSolves, "youtube");
+        if (e.name !== "AbortError") done(fallback, "youtube");
       });
     return () => controller.abort();
-  }, []);
+  }, [manifest, limit, fallback]);
   return data;
 }
