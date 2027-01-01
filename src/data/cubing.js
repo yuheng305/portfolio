@@ -66,6 +66,9 @@ export const relays = [
 export const ONCAM_LIMIT = 100;
 export const ONCAM_TARGET = 8.5;
 export const ONCAM_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/manifest.json";
+// On-cam 4x4 singles: only the fastest ONCAM_444_LIMIT are kept (scripts/cubing.mjs --event 444).
+export const ONCAM_444_LIMIT = 10;
+export const ONCAM_444_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/444/manifest.json";
 // On-cam 5x5 singles: only the fastest ONCAM_555_LIMIT are kept (scripts/cubing.mjs --event 555).
 export const ONCAM_555_LIMIT = 10;
 export const ONCAM_555_MANIFEST = "https://qaka1t1dxmd1v7yf.public.blob.vercel-storage.com/oncam/555/manifest.json";

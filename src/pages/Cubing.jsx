@@ -12,6 +12,8 @@ import {
   relays,
   ONCAM_LIMIT,
   ONCAM_TARGET,
+  ONCAM_444_LIMIT,
+  ONCAM_444_MANIFEST,
   ONCAM_555_LIMIT,
   ONCAM_555_MANIFEST,
   homeBests,
@@ -340,6 +342,11 @@ export default function Cubing() {
             </>
           )}
         />
+      </Section>
+
+      <Section title={`Top ${ONCAM_444_LIMIT} on-cam 4x4 solves`}>
+        <p className="text-body">The fastest unofficial 4x4 singles from filmed home sessions. Only the best {ONCAM_444_LIMIT} stay — a faster solve pushes the slowest out.</p>
+        <OnCam manifest={ONCAM_444_MANIFEST} limit={ONCAM_444_LIMIT} fallback={NO_FALLBACK} event="4x4" />
       </Section>
 
       <Section title={`Top ${ONCAM_555_LIMIT} on-cam 5x5 solves`}>
